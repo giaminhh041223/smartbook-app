@@ -1,0 +1,185 @@
+import Link from "next/link";
+import { requireUser } from "@/lib/auth-server";
+import { getBookingsForUser } from "@/lib/db";
+import { formatDate, statusLabel, statusTone, todayISO, vnd } from "@/lib/format";
+import { Icon, type IconName } from "@/components/icons";
+import { CancelBookingButton } from "@/components/cancel-booking-button";
+import { ReviewForm } from "@/components/review-form";
+
+export const metadata = { title: "Tài khoản của tôi" };
+
+const ROLE_LABEL = {
+  customer: "Khách",
+  host: "Chủ chỗ nghỉ",
+  admin: "Quản trị viên",
+} as const;
+
+export default async function AccountPage() {
+  const user = await requireUser("/account");
+  const bookings = await getBookingsForUser(user.id);
+  const today = todayISO();
+  const upcoming = bookings.filter(
+    (booking) => booking.checkIn >= today && booking.status !== "cancelled",
+  );
+  const spent = bookings
+    .filter((booking) => booking.status === "confirmed" || booking.status === "completed")
+    .reduce((sum, booking) => sum + booking.total, 0);
+
+  return (
+    <div className="container-page py-8">
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <p className="text-xs font-bold uppercase tracking-[0.16em] text-teal-dark">Tài khoản</p>
+          <h1 className="mt-1 font-display text-3xl font-extrabold">Xin chào, {user.fullName}</h1>
+          <p className="mt-1 flex flex-wrap items-center gap-2 text-sm text-muted">
+            <span>{user.email}</span>
+            <span className="chip">{ROLE_LABEL[user.role]}</span>
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Link href="/favorites" className="btn btn-outline btn-sm inline-flex items-center gap-1.5">
+            <Icon name="heart" size={14} />
+            Đã lưu
+          </Link>
+          {user.role === "admin" ? (
+            <Link href="/admin" className="btn btn-outline btn-sm inline-flex items-center gap-1.5">
+              <Icon name="shield" size={14} />
+              Admin
+            </Link>
+          ) : null}
+          {user.role !== "admin" ? (
+            <Link href="/host" className="btn btn-outline btn-sm inline-flex items-center gap-1.5">
+              <Icon name="building" size={14} />
+              Kênh chủ nghỉ
+            </Link>
+          ) : null}
+          <form action="/api/auth/logout" method="post">
+            <button type="submit" className="btn btn-outline btn-sm">
+              Đăng xuất
+            </button>
+          </form>
+        </div>
+      </div>
+
+      <div className="mt-6 grid gap-3 sm:grid-cols-3">
+        {(
+          [
+            ["Tổng đặt phòng", String(bookings.length), "calendarCheck"],
+            ["Sắp tới", String(upcoming.length), "clock"],
+            ["Đã chi", vnd(spent), "creditCard"],
+          ] satisfies [string, string, IconName][]
+        ).map(([label, value, icon]) => (
+          <div key={label} className="card flex items-center justify-between gap-3 p-5">
+            <div>
+              <p className="text-xs font-bold uppercase tracking-wider text-muted">{label}</p>
+              <p className="mt-1 text-xl font-extrabold">{value}</p>
+            </div>
+            <span className="grid h-10 w-10 place-items-center rounded-xl bg-teal/10 text-teal-dark">
+              <Icon name={icon} size={18} />
+            </span>
+          </div>
+        ))}
+      </div>
+
+      <section className="mt-8">
+        <div className="flex items-end justify-between gap-3">
+          <div>
+            <h2 className="font-display text-2xl font-extrabold">Đặt phòng của tôi</h2>
+            <p className="mt-1 text-sm text-muted">Tối đa 100 đặt phòng gần nhất.</p>
+          </div>
+          <Link href="/search" className="btn btn-primary btn-sm">
+            Tìm chuyến mới
+          </Link>
+        </div>
+
+        {bookings.length === 0 ? (
+          <div className="card mt-4 p-10 text-center">
+            <span className="mx-auto grid h-12 w-12 place-items-center rounded-full bg-sand text-teal-dark">
+              <Icon name="calendarCheck" size={22} />
+            </span>
+            <h3 className="mt-3 font-display text-xl font-extrabold">Chưa có đặt phòng nào</h3>
+            <p className="mt-2 text-sm text-muted">
+              Tìm một chỗ nghỉ phù hợp và hoàn tất đặt phòng đầu tiên của bạn.
+            </p>
+            <Link href="/search" className="btn btn-primary mt-5">
+              Khám phá chỗ nghỉ
+            </Link>
+          </div>
+        ) : (
+          <div className="mt-4 space-y-3">
+            {bookings.map((booking) => (
+              <article key={booking.id} className="card p-5">
+                <div className="flex flex-wrap items-start justify-between gap-4">
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className={`chip ${statusTone(booking.status)}`}>
+                        {statusLabel(booking.status)}
+                      </span>
+                      <span className="font-mono text-[11px] font-bold text-muted">{booking.code}</span>
+                    </div>
+                    <h3 className="mt-2 font-display text-lg font-extrabold">
+                      <Link href={`/hotel/${booking.hotelSlug}`} className="hover:text-teal-dark">
+                        {booking.hotelName}
+                      </Link>
+                    </h3>
+                    <p className="mt-0.5 text-sm text-muted">
+                      {booking.roomName} · {booking.rooms} phòng · {booking.guests} khách
+                    </p>
+                  </div>
+                  <div className="text-right">
+                    <p className="text-lg font-extrabold text-teal-dark">{vnd(booking.total)}</p>
+                    <p className="text-[11px] text-muted">Đã gồm thuế & phí</p>
+                  </div>
+                </div>
+                <dl className="mt-4 grid gap-2 border-t border-line pt-3 text-sm sm:grid-cols-3">
+                  <div>
+                    <dt className="text-[11px] font-semibold uppercase tracking-wider text-muted">Nhận phòng</dt>
+                    <dd className="mt-0.5 font-semibold">{formatDate(booking.checkIn)}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-[11px] font-semibold uppercase tracking-wider text-muted">Trả phòng</dt>
+                    <dd className="mt-0.5 font-semibold">{formatDate(booking.checkOut)}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-[11px] font-semibold uppercase tracking-wider text-muted">Số đêm</dt>
+                    <dd className="mt-0.5 font-semibold">{booking.nights} đêm</dd>
+                  </div>
+                </dl>
+
+                {booking.status === "cancelled" ? (
+                  <p className="mt-3 text-xs text-muted">
+                    Đã hủy{booking.cancelledAt ? ` lúc ${new Date(booking.cancelledAt).toLocaleString("vi-VN")}` : ""}.
+                    {booking.refundTotal ? ` Hoàn dự kiến: ${vnd(booking.refundTotal)}.` : ""}
+                  </p>
+                ) : null}
+
+                {booking.checkIn >= today && (booking.status === "confirmed" || booking.status === "pending") ? (
+                  <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3">
+                    <p className="text-[11px] text-muted">
+                      {booking.refundable === false
+                        ? "Hạng phòng không hoàn tiền."
+                        : "Hủy trước 48 giờ: hoàn 100% dự kiến · trước 24 giờ: hoàn 50%."}
+                    </p>
+                    <CancelBookingButton bookingId={booking.id} code={booking.code} />
+                  </div>
+                ) : null}
+
+                {booking.reviewId ? (
+                  <p className="mt-3 rounded-lg bg-teal/5 px-3 py-2 text-xs font-semibold text-teal-dark">
+                    Bạn đã đánh giá {booking.reviewScore?.toFixed(1)}/10 cho chỗ nghỉ này.
+                  </p>
+                ) : null}
+
+                {!booking.reviewId &&
+                booking.checkOut < today &&
+                (booking.status === "confirmed" || booking.status === "completed") ? (
+                  <ReviewForm bookingId={booking.id} hotelName={booking.hotelName} />
+                ) : null}
+              </article>
+            ))}
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}

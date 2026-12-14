@@ -1,0 +1,313 @@
+{
+  "generatedAt": "2026-10-28T06:23:24.308Z",
+  "source": {
+    "name": "TidyTuesday 2020-02-11 — hotels",
+    "original": "Antonio, Almeida & Nunes (2019), Hotel booking demand datasets",
+    "url": "https://github.com/rfordatascience/tidytuesday/tree/main/data/2020/2020-02-11",
+    "note": "Raw CSV is not redistributed. Aggregate statistics only."
+  },
+  "totals": {
+    "bookings": 119390,
+    "canceled": 44224,
+    "cancelRate": 37,
+    "avgLeadTime": 104.01,
+    "avgNights": 3.43,
+    "guests": 234988,
+    "avgAdr": 103.53,
+    "revenueProxy": 25996260
+  },
+  "byHotel": [
+    {
+      "name": "Resort Hotel",
+      "bookings": 40060,
+      "cancelRate": 27.8,
+      "avgAdr": 96.77
+    },
+    {
+      "name": "City Hotel",
+      "bookings": 79330,
+      "cancelRate": 41.7,
+      "avgAdr": 106.93
+    }
+  ],
+  "byMonth": [
+    {
+      "name": "January",
+      "short": "Jan",
+      "bookings": 5929,
+      "canceled": 1807,
+      "cancelRate": 30.5
+    },
+    {
+      "name": "February",
+      "short": "Feb",
+      "bookings": 8068,
+      "canceled": 2696,
+      "cancelRate": 33.4
+    },
+    {
+      "name": "March",
+      "short": "Mar",
+      "bookings": 9794,
+      "canceled": 3149,
+      "cancelRate": 32.2
+    },
+    {
+      "name": "April",
+      "short": "Apr",
+      "bookings": 11089,
+      "canceled": 4524,
+      "cancelRate": 40.8
+    },
+    {
+      "name": "May",
+      "short": "May",
+      "bookings": 11791,
+      "canceled": 4677,
+      "cancelRate": 39.7
+    },
+    {
+      "name": "June",
+      "short": "Jun",
+      "bookings": 10939,
+      "canceled": 4535,
+      "cancelRate": 41.5
+    },
+    {
+      "name": "July",
+      "short": "Jul",
+      "bookings": 12661,
+      "canceled": 4742,
+      "cancelRate": 37.5
+    },
+    {
+      "name": "August",
+      "short": "Aug",
+      "bookings": 13877,
+      "canceled": 5239,
+      "cancelRate": 37.8
+    },
+    {
+      "name": "September",
+      "short": "Sep",
+      "bookings": 10508,
+      "canceled": 4116,
+      "cancelRate": 39.2
+    },
+    {
+      "name": "October",
+      "short": "Oct",
+      "bookings": 11160,
+      "canceled": 4246,
+      "cancelRate": 38
+    },
+    {
+      "name": "November",
+      "short": "Nov",
+      "bookings": 6794,
+      "canceled": 2122,
+      "cancelRate": 31.2
+    },
+    {
+      "name": "December",
+      "short": "Dec",
+      "bookings": 6780,
+      "canceled": 2371,
+      "cancelRate": 35
+    }
+  ],
+  "topCountries": [
+    {
+      "name": "PRT",
+      "value": 48590
+    },
+    {
+      "name": "GBR",
+      "value": 12129
+    },
+    {
+      "name": "FRA",
+      "value": 10415
+    },
+    {
+      "name": "ESP",
+      "value": 8568
+    },
+    {
+      "name": "DEU",
+      "value": 7287
+    },
+    {
+      "name": "ITA",
+      "value": 3766
+    },
+    {
+      "name": "IRL",
+      "value": 3375
+    },
+    {
+      "name": "BEL",
+      "value": 2342
+    },
+    {
+      "name": "BRA",
+      "value": 2224
+    },
+    {
+      "name": "NLD",
+      "value": 2104
+    },
+    {
+      "name": "USA",
+      "value": 2097
+    },
+    {
+      "name": "CHE",
+      "value": 1730
+    }
+  ],
+  "marketSegment": [
+    {
+      "name": "Online TA",
+      "value": 56477
+    },
+    {
+      "name": "Offline TA/TO",
+      "value": 24219
+    },
+    {
+      "name": "Groups",
+      "value": 19811
+    },
+    {
+      "name": "Direct",
+      "value": 12606
+    },
+    {
+      "name": "Corporate",
+      "value": 5295
+    },
+    {
+      "name": "Complementary",
+      "value": 743
+    },
+    {
+      "name": "Aviation",
+      "value": 237
+    },
+    {
+      "name": "Undefined",
+      "value": 2
+    }
+  ],
+  "distributionChannel": [
+    {
+      "name": "TA/TO",
+      "value": 97870
+    },
+    {
+      "name": "Direct",
+      "value": 14645
+    },
+    {
+      "name": "Corporate",
+      "value": 6677
+    },
+    {
+      "name": "GDS",
+      "value": 193
+    },
+    {
+      "name": "Undefined",
+      "value": 5
+    }
+  ],
+  "customerType": [
+    {
+      "name": "Transient",
+      "value": 89613
+    },
+    {
+      "name": "Transient-Party",
+      "value": 25124
+    },
+    {
+      "name": "Contract",
+      "value": 4076
+    },
+    {
+      "name": "Group",
+      "value": 577
+    }
+  ],
+  "depositType": [
+    {
+      "name": "No Deposit",
+      "value": 104641
+    },
+    {
+      "name": "Non Refund",
+      "value": 14587
+    },
+    {
+      "name": "Refundable",
+      "value": 162
+    }
+  ],
+  "roomType": [
+    {
+      "name": "A",
+      "value": 85994
+    },
+    {
+      "name": "D",
+      "value": 19201
+    },
+    {
+      "name": "E",
+      "value": 6535
+    },
+    {
+      "name": "F",
+      "value": 2897
+    },
+    {
+      "name": "G",
+      "value": 2094
+    },
+    {
+      "name": "B",
+      "value": 1118
+    },
+    {
+      "name": "C",
+      "value": 932
+    },
+    {
+      "name": "H",
+      "value": 601
+    },
+    {
+      "name": "P",
+      "value": 12
+    },
+    {
+      "name": "L",
+      "value": 6
+    }
+  ],
+  "byYear": [
+    {
+      "name": "2015",
+      "value": 21996
+    },
+    {
+      "name": "2016",
+      "value": 56707
+    },
+    {
+      "name": "2017",
+      "value": 40687
+    }
+  ]
+}

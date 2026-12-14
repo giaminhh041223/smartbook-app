@@ -1,0 +1,97 @@
+{
+  "fetchedAt": "2026-10-28T07:24:09.576Z",
+  "source": "Wikimedia Commons API",
+  "note": "Chỉ ảnh CC0/Public domain/CC BY/CC BY-SA. Ảnh dùng minh họa, không đại diện đúng khách sạn.",
+  "images": [
+    {
+      "url": "/images/commons/commons-02.jpg",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:A_room_of_Kim_Hotel_-_panoramio.jpg",
+      "author": "jetsun",
+      "license": "CC BY-SA 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+      "title": "File:A room of Kim Hotel - panoramio.jpg",
+      "description": "A room of Kim Hotel",
+      "isIllustrative": true
+    },
+    {
+      "url": "/images/commons/commons-03.jpg",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:A_room_of_Kim_Hotel_-_panoramio_-_jetsun.jpg",
+      "author": "jetsun",
+      "license": "CC BY-SA 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+      "title": "File:A room of Kim Hotel - panoramio - jetsun.jpg",
+      "description": "A room of Kim Hotel",
+      "isIllustrative": true
+    },
+    {
+      "url": "/images/commons/commons-04.jpg",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Rex_Hotel,_a_legend_on_Saigon%27s_Nguyen_Hue_walking_street_(31759347710).jpg",
+      "author": "shankar s. from Dubai, united arab emirates",
+      "license": "CC BY 2.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+      "title": "File:Rex Hotel, a legend on Saigon's Nguyen Hue walking street (31759347710).jpg",
+      "description": "Alongside the Nguyen Hue Walking Street in Saigon is also this legendary institution.The Rex Hotel Saigon (Vietnamese: Khách Sạn Rex). This is a famous luxury and business hotel in Saigon/ Ho Chi Minh City, Vietnam. The 286-room, five- stor",
+      "isIllustrative": true
+    },
+    {
+      "url": "/images/commons/commons-07.jpg",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:My_room_at_Vina_Hotel,_Hue_(6927389694).jpg",
+      "author": "David McKelvey from Brisbane, Australia",
+      "license": "CC BY 2.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+      "title": "File:My room at Vina Hotel, Hue (6927389694).jpg",
+      "description": "&lt;a href=\" http://en.wikipedia.org/wiki/Huế \" target=\"_blank\" rel=\"nofollow\"&gt;Huế&lt;/a&gt; is located in central Vietnam on the banks of the Sông Hương (Perfume River), just a few miles inland from the Biển Đông. It is about 700 km sou",
+      "isIllustrative": true
+    },
+    {
+      "url": "/images/commons/commons-08.jpg",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:B1077105_-_New_world_Hoiana_Beach_Resort_Premier_Oceanview_Room.jpg",
+      "author": "Hoianahotel",
+      "license": "CC BY-SA 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+      "title": "File:B1077105 - New world Hoiana Beach Resort Premier Oceanview Room.jpg",
+      "description": "Hoiana 2023",
+      "isIllustrative": true
+    },
+    {
+      "url": "/images/commons/commons-11.jpg",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Lobby_of_the_Duc_Vuong_Hotel_Ho_Chi_Minh_City,_Vietnam_(12110399695).jpg",
+      "author": "Clay Gilliland",
+      "license": "CC BY-SA 2.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+      "title": "File:Lobby of the Duc Vuong Hotel Ho Chi Minh City, Vietnam (12110399695).jpg",
+      "description": "Lobby of the Duc Vuong Hotel Ho Chi Minh City, Vietnam",
+      "isIllustrative": true
+    },
+    {
+      "url": "/images/commons/commons-14.jpg",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Furama_Resort_Da_Nang_pool.jpg",
+      "author": "missbossy",
+      "license": "CC BY 2.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+      "title": "File:Furama Resort Da Nang pool.jpg",
+      "description": "View of the pool and main building at the Furama Resort, Da Nang, Vietnam.",
+      "isIllustrative": true
+    },
+    {
+      "url": "/images/commons/commons-15.jpg",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:DGJ_0721_-_Pool_at_the_Resort,_Da_Nang,_Viet_Nam_(3382626443).jpg",
+      "author": "Dennis G. Jarvis",
+      "license": "CC BY-SA 2.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+      "title": "File:DGJ 0721 - Pool at the Resort, Da Nang, Viet Nam (3382626443).jpg",
+      "description": "This is the pool at the resort but they had a nice beach. Danang, Vietnam",
+      "isIllustrative": true
+    },
+    {
+      "url": "/images/commons/commons-16.jpg",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File:Swimming_Pool_at_Flamingo_Cat_Ba_Resort.jpg",
+      "author": "Flamingo Media",
+      "license": "Public domain",
+      "licenseUrl": "https://commons.wikimedia.org/wiki/File:Swimming_Pool_at_Flamingo_Cat_Ba_Resort.jpg",
+      "title": "File:Swimming Pool at Flamingo Cat Ba Resort.jpg",
+      "description": "Flamingo Resort in Cat Ba town, Haiphong, Vietnam",
+      "isIllustrative": true
+    }
+  ]
+}

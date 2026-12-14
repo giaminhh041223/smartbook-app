@@ -1,0 +1,32 @@
+{
+  "generatedAt": "2026-10-28T10:12:07.831Z",
+  "seed": 20261028,
+  "counts": {
+    "destinations": 12,
+    "amenities": 24,
+    "hotels": 144,
+    "roomTypes": 864,
+    "ratePlans": 1728,
+    "reviews": 1152,
+    "users": 47,
+    "hostProperties": 12,
+    "hostRooms": 36,
+    "bookings": 12000,
+    "calendarDays": 720,
+    "promotions": 8,
+    "osmHotels": 24,
+    "commonsImages": 9
+  },
+  "sources": {
+    "osm": {
+      "name": "OpenStreetMap via Overpass API",
+      "license": "ODbL 1.0",
+      "attribution": "© OpenStreetMap contributors, ODbL 1.0"
+    },
+    "commons": {
+      "name": "Wikimedia Commons",
+      "note": "Chỉ ảnh CC0/Public domain/CC BY/CC BY-SA; xem data/commons-images.json để lấy author/license/source URL."
+    }
+  },
+  "note": "Synthetic content + OSM facts (ODbL) + Wikimedia Commons CC images. No Booking.com content or images are included."
+}

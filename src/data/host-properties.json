@@ -1,0 +1,350 @@
+[
+  {
+    "id": "26f35f34-0307-4e72-b441-f9931072f439",
+    "name": "Vườn Mai Boutique Hotel Đà Nẵng",
+    "type": "hotel",
+    "status": "live",
+    "address": "37 Trần Phú, Đà Nẵng",
+    "city": "Đà Nẵng",
+    "completion": 100,
+    "rooms": [
+      {
+        "id": "20db66d1-8ee4-4fec-bc69-e8bea95d5f79",
+        "name": "Phòng Standard",
+        "price": 1880000,
+        "inventory": 6
+      },
+      {
+        "id": "18253345-dcf1-4dbd-b2bd-a970ebf5da9c",
+        "name": "Phòng Deluxe",
+        "price": 2130000,
+        "inventory": 8
+      },
+      {
+        "id": "9fa0166e-bdd4-4096-a409-93818392c97e",
+        "name": "Phòng Gia Đình",
+        "price": 2380000,
+        "inventory": 7
+      }
+    ]
+  },
+  {
+    "id": "7ab5f787-8e71-4c82-8b86-51a29ec7e0bc",
+    "name": "Ngọc Lan Central Hotel Đà Nẵng",
+    "type": "hotel",
+    "status": "live",
+    "address": "27 Võ Nguyên Giáp, Đà Nẵng",
+    "city": "Đà Nẵng",
+    "completion": 100,
+    "rooms": [
+      {
+        "id": "bd4e7661-1497-4de4-b424-2f514f92f9b2",
+        "name": "Phòng Standard",
+        "price": 740000,
+        "inventory": 3
+      },
+      {
+        "id": "f2e268ad-300a-4270-a6ae-3b3be5bb4dfb",
+        "name": "Phòng Deluxe",
+        "price": 990000,
+        "inventory": 7
+      },
+      {
+        "id": "9391d5cb-a1d1-4c9a-b8fd-5d1530ecea13",
+        "name": "Phòng Gia Đình",
+        "price": 1240000,
+        "inventory": 2
+      }
+    ]
+  },
+  {
+    "id": "5b9af027-c6bf-494d-942e-521df4c080db",
+    "name": "Palm House Đà Nẵng",
+    "type": "homestay",
+    "status": "live",
+    "address": "53 Hồ Xuân Hương, Đà Nẵng",
+    "city": "Đà Nẵng",
+    "completion": 100,
+    "rooms": [
+      {
+        "id": "89ee52f8-cc9e-42f0-9266-bf08394bac44",
+        "name": "Phòng Standard",
+        "price": 670000,
+        "inventory": 2
+      },
+      {
+        "id": "f4ecf932-e59b-4716-9abd-2c6c57129f51",
+        "name": "Phòng Deluxe",
+        "price": 920000,
+        "inventory": 4
+      },
+      {
+        "id": "ebedc94b-7b7b-42a1-9f86-67d449f0c115",
+        "name": "Phòng Gia Đình",
+        "price": 1170000,
+        "inventory": 4
+      }
+    ]
+  },
+  {
+    "id": "f0780b05-662d-4b00-bf92-16e602a65e03",
+    "name": "Sông Hàn Serviced Apartments Đà Nẵng",
+    "type": "apartment",
+    "status": "live",
+    "address": "159 Trần Phú, Đà Nẵng",
+    "city": "Đà Nẵng",
+    "completion": 100,
+    "rooms": [
+      {
+        "id": "2912ae01-7ddf-4e06-a2d5-2166cb401593",
+        "name": "Phòng Standard",
+        "price": 1360000,
+        "inventory": 7
+      },
+      {
+        "id": "112eb357-4061-493d-b795-43548b05e0dd",
+        "name": "Phòng Deluxe",
+        "price": 1610000,
+        "inventory": 6
+      },
+      {
+        "id": "a67cd1fc-6fa4-4d95-b805-8663abc474ba",
+        "name": "Phòng Gia Đình",
+        "price": 1860000,
+        "inventory": 5
+      }
+    ]
+  },
+  {
+    "id": "af1a5590-c3c1-4340-9c5f-6a9de03f1947",
+    "name": "Palm Homestay Đà Nẵng",
+    "type": "homestay",
+    "status": "live",
+    "address": "143 Lê Lợi, Đà Nẵng",
+    "city": "Đà Nẵng",
+    "completion": 100,
+    "rooms": [
+      {
+        "id": "846917ce-9d73-46f2-a866-5c7db7a9fb20",
+        "name": "Phòng Standard",
+        "price": 710000,
+        "inventory": 5
+      },
+      {
+        "id": "9ace75a9-790d-471e-8ddc-b1fe2f0f5332",
+        "name": "Phòng Deluxe",
+        "price": 960000,
+        "inventory": 6
+      },
+      {
+        "id": "bf91d4a4-2699-438b-b85d-e531b86c2ec9",
+        "name": "Phòng Gia Đình",
+        "price": 1210000,
+        "inventory": 8
+      }
+    ]
+  },
+  {
+    "id": "70d45948-65d2-4f1d-949f-960905ae8efa",
+    "name": "Biển Xanh Hotel & Spa Đà Nẵng",
+    "type": "hotel",
+    "status": "in_review",
+    "address": "70 Lê Lợi, Đà Nẵng",
+    "city": "Đà Nẵng",
+    "completion": 91,
+    "rooms": [
+      {
+        "id": "a9194977-bfe8-47bd-b986-aeea01bdfe1c",
+        "name": "Phòng Standard",
+        "price": 1210000,
+        "inventory": 4
+      },
+      {
+        "id": "37b3d74f-84e7-44a4-96e6-f5c8691294dc",
+        "name": "Phòng Deluxe",
+        "price": 1460000,
+        "inventory": 6
+      },
+      {
+        "id": "3958c452-284f-48f5-bd7f-714e44f332cd",
+        "name": "Phòng Gia Đình",
+        "price": 1710000,
+        "inventory": 8
+      }
+    ]
+  },
+  {
+    "id": "cc9a0f9f-1bf8-4269-a78f-a7d1d11488fe",
+    "name": "Mây Trắng Resort & Spa Đà Nẵng",
+    "type": "resort",
+    "status": "in_review",
+    "address": "179 Lê Lợi, Đà Nẵng",
+    "city": "Đà Nẵng",
+    "completion": 94,
+    "rooms": [
+      {
+        "id": "fc4d7712-83b6-4368-9ec6-8abd50a57b3a",
+        "name": "Phòng Standard",
+        "price": 2930000,
+        "inventory": 8
+      },
+      {
+        "id": "2aff4c5d-0960-4a02-a004-75de1ed920fb",
+        "name": "Phòng Deluxe",
+        "price": 3180000,
+        "inventory": 5
+      },
+      {
+        "id": "dca9e9f7-217f-4376-b0b4-f7ee1ce5e531",
+        "name": "Phòng Gia Đình",
+        "price": 3430000,
+        "inventory": 6
+      }
+    ]
+  },
+  {
+    "id": "54b245d5-50a7-4264-8f20-70fbe138cddb",
+    "name": "Vườn Mai Central Hotel Đà Nẵng",
+    "type": "hotel",
+    "status": "in_review",
+    "address": "45 Nguyễn Du, Đà Nẵng",
+    "city": "Đà Nẵng",
+    "completion": 78,
+    "rooms": [
+      {
+        "id": "22d1e3d6-d681-4d14-86ca-6ea3cedaaed8",
+        "name": "Phòng Standard",
+        "price": 1700000,
+        "inventory": 5
+      },
+      {
+        "id": "8bfa96f7-bcc0-4bdd-9a96-494350b74b43",
+        "name": "Phòng Deluxe",
+        "price": 1950000,
+        "inventory": 3
+      },
+      {
+        "id": "d601bf43-ffd6-4929-80ab-c1b266748cdf",
+        "name": "Phòng Gia Đình",
+        "price": 2200000,
+        "inventory": 5
+      }
+    ]
+  },
+  {
+    "id": "ffbf2445-41b6-4b82-af48-d5c23dd406f7",
+    "name": "Hoa Sen Villa Đà Nẵng",
+    "type": "villa",
+    "status": "in_review",
+    "address": "142 Võ Nguyên Giáp, Đà Nẵng",
+    "city": "Đà Nẵng",
+    "completion": 93,
+    "rooms": [
+      {
+        "id": "3a31c6a6-2f69-43da-a503-dd822b032225",
+        "name": "Phòng Standard",
+        "price": 2150000,
+        "inventory": 2
+      },
+      {
+        "id": "6c8e16c9-db56-47c5-8459-593db06c28c0",
+        "name": "Phòng Deluxe",
+        "price": 2400000,
+        "inventory": 2
+      },
+      {
+        "id": "29f357cb-7f3e-47bd-8a2c-ca3128fa608c",
+        "name": "Phòng Gia Đình",
+        "price": 2650000,
+        "inventory": 4
+      }
+    ]
+  },
+  {
+    "id": "746df073-2a11-4696-bcd1-1381888b78d6",
+    "name": "Coastal Apartments Đà Nẵng",
+    "type": "apartment",
+    "status": "draft",
+    "address": "124 Hai Bà Trưng, Đà Nẵng",
+    "city": "Đà Nẵng",
+    "completion": 46,
+    "rooms": [
+      {
+        "id": "b49c92f9-ae31-4bae-ab54-63bdbde0ac34",
+        "name": "Phòng Standard",
+        "price": 820000,
+        "inventory": 4
+      },
+      {
+        "id": "6cac94e3-4b60-47ea-8ca6-c942966a26f3",
+        "name": "Phòng Deluxe",
+        "price": 1070000,
+        "inventory": 8
+      },
+      {
+        "id": "46f24fad-6ce2-422a-b903-59623fc9c2b0",
+        "name": "Phòng Gia Đình",
+        "price": 1320000,
+        "inventory": 8
+      }
+    ]
+  },
+  {
+    "id": "f22d526d-9dd4-458d-b084-36cdc0441900",
+    "name": "Mộc Nhiên Homestay Hội An",
+    "type": "homestay",
+    "status": "draft",
+    "address": "75 Nguyễn Du, Hội An",
+    "city": "Hội An",
+    "completion": 55,
+    "rooms": [
+      {
+        "id": "2734d69b-3062-46b4-9645-fce9e8b88572",
+        "name": "Phòng Standard",
+        "price": 1090000,
+        "inventory": 8
+      },
+      {
+        "id": "6414154c-c56d-4118-a5f6-fa078faea6ef",
+        "name": "Phòng Deluxe",
+        "price": 1340000,
+        "inventory": 6
+      },
+      {
+        "id": "e28cd20e-6927-4904-b51b-2c7ea7bf3b40",
+        "name": "Phòng Gia Đình",
+        "price": 1590000,
+        "inventory": 3
+      }
+    ]
+  },
+  {
+    "id": "7fe0b1a1-03b9-4ca6-93f9-c05c4decd350",
+    "name": "Sen Vàng Boutique Hotel Hội An",
+    "type": "hotel",
+    "status": "draft",
+    "address": "125 Lê Lợi, Hội An",
+    "city": "Hội An",
+    "completion": 32,
+    "rooms": [
+      {
+        "id": "3bc474ad-52f4-4aed-aa29-7a810247905b",
+        "name": "Phòng Standard",
+        "price": 1500000,
+        "inventory": 2
+      },
+      {
+        "id": "b69901f0-4209-4344-b170-5d32f0b26793",
+        "name": "Phòng Deluxe",
+        "price": 1750000,
+        "inventory": 3
+      },
+      {
+        "id": "a3c05b7c-e0de-4e36-9d03-f26783788698",
+        "name": "Phòng Gia Đình",
+        "price": 2000000,
+        "inventory": 3
+      }
+    ]
+  }
+]
