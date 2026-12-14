@@ -1,46 +1,41 @@
-"use client";
-
 import Link from "next/link";
-import { useEffect } from "react";
-import { useApp } from "@/lib/store";
+import type { ConfirmationBooking } from "@/lib/booking-confirmation";
 import { formatDate, statusLabel, statusTone, vnd } from "@/lib/format";
 import { BookingSteps } from "./booking-steps";
+import { Icon } from "./icons";
 
-export function BookingConfirmation({ code }: { code: string }) {
-  const { bookings } = useApp();
-  const booking = bookings.find((item) => item.code === code);
+const HEADINGS = {
+  confirmed: "Đặt phòng thành công!",
+  cancelled: "Đặt phòng đã hủy",
+  pending: "Đặt phòng đang chờ xác nhận",
+  completed: "Kỳ nghỉ đã hoàn tất",
+};
 
-  useEffect(() => {
-    window.scrollTo(0, 0);
-  }, []);
-
+export function BookingConfirmation({ booking }: { booking: ConfirmationBooking | null }) {
   if (!booking) {
     return (
       <div className="card mx-auto max-w-lg p-8 text-center">
-        <div className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-sand text-2xl">⌕</div>
-        <h1 className="mt-4 font-display text-2xl font-extrabold">Không tìm thấy booking</h1>
+        <h1 className="font-display text-2xl font-extrabold">Không tìm thấy đặt phòng</h1>
         <p className="mt-2 text-sm text-muted">
-          Booking code <span className="font-mono font-bold">{code}</span> không có trong phiên demo này.
-          Booking được lưu localStorage nên có thể mất khi xóa dữ liệu trình duyệt.
+          Kiểm tra lại đường dẫn và đăng nhập bằng tài khoản đã dùng để đặt phòng.
         </p>
-        <Link href="/" className="btn btn-primary mt-5">Về trang chủ</Link>
+        <Link href="/account" className="btn btn-primary mt-5">Đặt phòng của tôi</Link>
       </div>
     );
   }
 
+  const confirmed = booking.status === "confirmed";
   return (
     <div className="mx-auto max-w-2xl">
-      <BookingSteps current={3} />
+      {confirmed ? <BookingSteps current={3} /> : null}
       <div className="card overflow-hidden">
         <div className="bg-teal-dark p-8 text-white">
           <div className="grid h-12 w-12 place-items-center rounded-full bg-white/20">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-              <path d="m5 12 4 4L19 6" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
+            <Icon name={confirmed ? "check" : "calendar"} size={24} />
           </div>
-          <h1 className="mt-4 font-display text-3xl font-extrabold">Đặt phòng thành công!</h1>
+          <h1 className="mt-4 font-display text-3xl font-extrabold">{HEADINGS[booking.status]}</h1>
           <p className="mt-1 text-sm text-white/85">
-            Mã booking của bạn: <span className="font-mono font-bold">{booking.code}</span>
+            Mã đặt phòng: <span className="font-mono font-bold">{booking.code}</span>
           </p>
         </div>
         <div className="p-6">
@@ -85,12 +80,11 @@ export function BookingConfirmation({ code }: { code: string }) {
           </div>
 
           <p className="mt-3 text-xs text-muted">
-            Demo không thu tiền. Trong hệ thống thật, bước này sẽ gửi email xác nhận và đồng bộ lịch
-            của chỗ nghỉ.
+            Đây là bản demo. Bạn không bị trừ tiền.
           </p>
 
           <div className="mt-6 flex flex-wrap gap-3">
-            <Link href="/" className="btn btn-primary">Về trang chủ</Link>
+            <Link href="/account" className="btn btn-primary">Đặt phòng của tôi</Link>
             <Link href="/help" className="btn btn-outline">Trung tâm trợ giúp</Link>
           </div>
         </div>

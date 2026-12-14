@@ -32,7 +32,7 @@ export default function PrivacyPage() {
               <li>Thông tin đặt phòng: họ tên, email, số điện thoại (không bắt buộc), ngày nhận/trả phòng, số khách và số phòng.</li>
               <li>Thông tin chỗ nghỉ do host gửi: tên, địa chỉ, mô tả, hạng phòng, giá và tồn kho.</li>
               <li>Đánh giá sau lưu trú: điểm, tiêu đề, nội dung và tên hiển thị gắn với booking đã hoàn tất.</li>
-              <li>Dữ liệu lưu trên trình duyệt: danh sách yêu thích, bản sao booking gần nhất và bản nháp đăng chỗ nghỉ.</li>
+              <li>Dữ liệu lưu trên trình duyệt: danh sách yêu thích và bản nháp đăng chỗ nghỉ. Xác nhận đặt phòng được truy xuất từ cơ sở dữ liệu sau khi đăng nhập.</li>
             </ul>
             <p className="mt-2">
               Chúng tôi không thu thập dữ liệu thanh toán, dữ liệu vị trí hay dữ liệu sinh trắc học.

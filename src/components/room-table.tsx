@@ -4,34 +4,36 @@ import Link from "next/link";
 import { useState } from "react";
 import type { Hotel, SearchQuery } from "@/lib/types";
 import { formatDate, nightsBetween, shortVnd, vnd } from "@/lib/format";
+import {
+  type Availability,
+  MAX_ROOMS,
+  availableFor,
+  bookingHref,
+  cheapestRoom,
+  roomIssue,
+  stayParams,
+} from "@/lib/room-selection";
 import { Icon } from "./icons";
 
 type Props = {
   hotel: Hotel;
   query: SearchQuery;
-  availability?: Record<string, number> | null;
+  availability?: Availability;
 };
 
-function availableFor(room: Hotel["rooms"][number], availability?: Record<string, number> | null) {
-  return availability ? (availability[room.id] ?? 0) : room.roomsLeft;
-}
-
 export function RoomTable({ hotel, query, availability = null }: Props) {
-  const [selectedRoomId, setSelectedRoomId] = useState<string | null>(
-    hotel.rooms.find((room) => availableFor(room, availability) > 0)?.id ?? null,
-  );
-  const [qty, setQty] = useState(1);
+  const [qty, setQty] = useState(query.rooms);
+  const [selectedRoomId, setSelectedRoomId] = useState<string | null>(null);
+  const stay = { ...query, rooms: qty };
+  const guests = query.adults + query.children;
   const nights = nightsBetween(query.checkin, query.checkout);
-  const selectedRoom = hotel.rooms.find((room) => room.id === selectedRoomId) ?? null;
-  const selectedAvailable = selectedRoom ? availableFor(selectedRoom, availability) : 0;
-  const roomTotal = selectedRoom && selectedAvailable > 0 ? selectedRoom.price * nights * qty : 0;
+  // Never switch a user's explicit choice or reduce their quantity on a stock change.
+  const selectedRoom = selectedRoomId === null
+    ? cheapestRoom(hotel.rooms, stay, availability)
+    : hotel.rooms.find((room) => room.id === selectedRoomId && !roomIssue(room, stay, availability));
+  const roomTotal = selectedRoom ? selectedRoom.price * nights * qty : 0;
   const taxTotal = selectedRoom ? Math.round(roomTotal * selectedRoom.taxRate) : 0;
   const total = roomTotal + taxTotal;
-
-  const bookingHref =
-    selectedRoom && selectedAvailable > 0
-      ? `/booking/${hotel.slug}?room=${selectedRoom.id}&qty=${qty}&checkin=${query.checkin}&checkout=${query.checkout}&adults=${query.adults}&children=${query.children}&rooms=${query.rooms}`
-      : "#";
 
   return (
     <div className="grid gap-6 lg:grid-cols-[1fr_330px]">
@@ -45,7 +47,7 @@ export function RoomTable({ hotel, query, availability = null }: Props) {
               <span>·</span>
               {nights} đêm
               <span>·</span>
-              {query.adults} khách
+              {guests} khách
               {availability ? (
                 <>
                   <span>·</span>
@@ -59,13 +61,19 @@ export function RoomTable({ hotel, query, availability = null }: Props) {
               )}
             </p>
           </div>
-          <div className="flex gap-1.5">
-            {["Phòng", "Studio", "Căn hộ"].map((label, index) => (
-              <span key={label} className={`chip ${index === 0 ? "chip-teal" : ""}`}>
-                {label}
-              </span>
-            ))}
-          </div>
+          <label className="flex items-center gap-2 text-sm font-semibold">
+            Số phòng
+            <select
+              value={qty}
+              onChange={(event) => setQty(Number(event.target.value))}
+              className="input w-28! py-1.5!"
+              aria-label="Số phòng"
+            >
+              {Array.from({ length: MAX_ROOMS }, (_, index) => index + 1).map((value) => (
+                <option key={value} value={value}>{value} phòng</option>
+              ))}
+            </select>
+          </label>
         </div>
 
         <div className="mt-4 hidden grid-cols-[1.5fr_0.9fr_1.1fr_auto] gap-4 rounded-xl bg-sand px-4 py-2.5 text-[10px] font-extrabold uppercase tracking-wider text-muted md:grid">
@@ -77,15 +85,15 @@ export function RoomTable({ hotel, query, availability = null }: Props) {
 
         <div className="mt-3 space-y-3">
           {hotel.rooms.map((room, index) => {
-            const active = selectedRoomId === room.id;
+            const active = selectedRoom?.id === room.id;
+            const issue = roomIssue(room, stay, availability);
             const availableCount = availableFor(room, availability);
-            const soldOut = availableCount < 1;
             return (
               <div
                 key={room.id}
                 data-testid={`room-card-${index}`}
                 className={`card p-4 transition ${
-                  soldOut
+                  issue
                     ? "opacity-70"
                     : active
                       ? "border-teal ring-2 ring-teal/20"
@@ -104,13 +112,11 @@ export function RoomTable({ hotel, query, availability = null }: Props) {
                     </p>
                     <p
                       className={`mt-1.5 inline-flex items-center gap-1 text-[11px] font-semibold ${
-                        soldOut ? "text-coral-dark" : "text-teal-dark"
+                        issue ? "text-coral-dark" : "text-teal-dark"
                       }`}
                     >
-                      <Icon name={soldOut ? "close" : "door"} size={13} />
-                      {soldOut
-                        ? "Hết phòng cho khoảng ngày đã chọn"
-                        : `Còn ${availableCount} phòng với giá này`}
+                      <Icon name={issue ? "close" : "door"} size={13} />
+                      {issue ?? `Còn ${availableCount} phòng với giá này`}
                     </p>
                   </div>
 
@@ -142,37 +148,14 @@ export function RoomTable({ hotel, query, availability = null }: Props) {
                       type="button"
                       data-testid={`room-select-${index}`}
                       aria-pressed={active}
-                      disabled={soldOut}
-                      onClick={() => {
-                        setSelectedRoomId(room.id);
-                        setQty(1);
-                      }}
+                      disabled={Boolean(issue)}
+                      onClick={() => setSelectedRoomId(room.id)}
                       className={`btn w-full disabled:cursor-not-allowed disabled:opacity-50 md:w-auto ${
                         active ? "btn-dark" : "btn-outline"
                       }`}
                     >
-                      {soldOut ? "Hết phòng" : active ? "Đang chọn" : "Chọn phòng"}
+                      {issue ? (availableCount ? "Không phù hợp" : "Hết phòng") : active ? "Đang chọn" : "Chọn phòng"}
                     </button>
-                    {active && !soldOut ? (
-                      <label className="mt-2 block text-left md:text-right">
-                        <span className="label mb-1! text-[9px]!">Số phòng</span>
-                        <select
-                          value={qty}
-                          onChange={(event) => setQty(Number(event.target.value))}
-                          className="input py-1.5! md:w-28"
-                          aria-label="Số phòng"
-                        >
-                          {Array.from(
-                            { length: Math.max(1, Math.min(availableCount, 5)) },
-                            (_, roomIndex) => roomIndex + 1,
-                          ).map((value) => (
-                            <option key={value} value={value}>
-                              {value} phòng
-                            </option>
-                          ))}
-                        </select>
-                      </label>
-                    ) : null}
                   </div>
                 </div>
               </div>
@@ -184,12 +167,12 @@ export function RoomTable({ hotel, query, availability = null }: Props) {
       <aside className="lg:sticky lg:top-24 lg:self-start">
         <div className="card p-4">
           <h3 className="font-display text-base font-extrabold">Tóm tắt lựa chọn</h3>
-          {selectedRoom && selectedAvailable > 0 ? (
+          {selectedRoom ? (
             <>
               <div className="mt-3 rounded-xl bg-sand p-3">
                 <p className="text-sm font-bold">{selectedRoom.name}</p>
                 <p className="mt-0.5 text-xs text-muted">
-                  {nights} đêm · {query.adults + query.children} khách
+                  {nights} đêm · {qty} phòng · {guests} khách
                 </p>
                 <p className="mt-2 flex items-center gap-1 text-xs font-semibold text-teal-dark">
                   <Icon name="calendarCheck" size={14} />
@@ -213,7 +196,11 @@ export function RoomTable({ hotel, query, availability = null }: Props) {
                 </div>
               </dl>
 
-              <Link href={bookingHref} data-testid="room-book" className="btn btn-primary mt-4 w-full gap-2">
+              <Link
+                href={bookingHref(hotel.slug, selectedRoom.id, stay)}
+                data-testid="room-book"
+                className="btn btn-primary mt-4 w-full gap-2"
+              >
                 Đặt ngay
                 <Icon name="arrowRight" size={16} />
               </Link>
@@ -233,11 +220,16 @@ export function RoomTable({ hotel, query, availability = null }: Props) {
               </div>
             </>
           ) : (
-            <p className="mt-3 text-sm text-muted">
-              {selectedRoom
-                ? "Hạng phòng đã chọn hết chỗ cho khoảng ngày này."
-                : "Không còn hạng phòng trống cho khoảng ngày đã chọn."}
-            </p>
+            <div className="mt-3 text-sm text-muted" role="status">
+              <p>
+                {selectedRoomId
+                  ? "Hạng phòng đã chọn không còn phù hợp. Vui lòng chọn lại."
+                  : `Không có hạng phòng đáp ứng ${qty} phòng cho ${guests} khách. Hãy đổi số phòng hoặc tìm lại.`}
+              </p>
+              <Link href={`/search?${stayParams(stay)}`} className="mt-2 inline-block font-bold text-teal-dark">
+                Đổi ngày hoặc số khách
+              </Link>
+            </div>
           )}
         </div>
       </aside>

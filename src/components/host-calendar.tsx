@@ -5,11 +5,8 @@ import { useState } from "react";
 import type { HostProperty } from "@/lib/types";
 import { formatDateShort, parseISODate, shortVnd } from "@/lib/format";
 
-type CalendarRow = {
-  roomTypeId: string;
-  date: string;
-  available: boolean;
-};
+type Day = { available: boolean; inventory: number | null };
+type CalendarRow = Day & { roomTypeId: string; date: string };
 
 function isWeekend(date: string) {
   const day = parseISODate(date)?.getUTCDay();
@@ -27,17 +24,18 @@ export function HostCalendar({
 }) {
   const [selectedId, setSelectedId] = useState(properties[0]?.id ?? "");
   const property = properties.find((item) => item.id === selectedId) ?? properties[0];
-  const [availability, setAvailability] = useState<Record<string, boolean>>(() =>
-    Object.fromEntries(calendar.map((row) => [`${row.roomTypeId}-${row.date}`, row.available])),
+  const [days, setDays] = useState<Record<string, Day>>(() =>
+    Object.fromEntries(calendar.map((row) => [`${row.roomTypeId}-${row.date}`, row])),
   );
   const [saving, setSaving] = useState<Record<string, boolean>>({});
   const [error, setError] = useState("");
 
-  async function toggle(roomTypeId: string, date: string) {
+  async function updateDay(
+    roomTypeId: string,
+    date: string,
+    change: { available: boolean } | { resetInventory: true },
+  ) {
     const key = `${roomTypeId}-${date}`;
-    const current = availability[key] ?? true;
-    const next = !current;
-    setAvailability((state) => ({ ...state, [key]: next }));
     setSaving((state) => ({ ...state, [key]: true }));
     setError("");
 
@@ -46,19 +44,23 @@ export function HostCalendar({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "same-origin",
-        body: JSON.stringify({ roomTypeId, date, available: next }),
+        body: JSON.stringify({ roomTypeId, date, ...change }),
       });
-      const data = (await response.json().catch(() => ({}))) as { error?: string };
-      if (!response.ok) {
-        setAvailability((state) => ({ ...state, [key]: current }));
+      const data = (await response.json().catch(() => ({}))) as {
+        error?: string;
+        calendar?: { available: boolean; inventoryOverride: number | null };
+      };
+      if (!response.ok || !data.calendar) {
         setError(
           data.error === "rate_limited"
             ? "Bạn thao tác quá nhanh. Vui lòng thử lại sau."
             : "Không thể lưu lịch. Vui lòng thử lại.",
         );
+        return;
       }
+      const { available, inventoryOverride } = data.calendar;
+      setDays((state) => ({ ...state, [key]: { available, inventory: inventoryOverride } }));
     } catch {
-      setAvailability((state) => ({ ...state, [key]: current }));
       setError("Không kết nối được máy chủ. Vui lòng thử lại.");
     } finally {
       setSaving((state) => ({ ...state, [key]: false }));
@@ -120,7 +122,7 @@ export function HostCalendar({
 
         <div className="mt-4 flex flex-wrap items-center gap-3 text-[11px] font-semibold text-muted">
           <span className="inline-flex items-center gap-1.5">
-            <span className="h-3 w-6 rounded bg-teal/10" /> Còn trống
+            <span className="h-3 w-6 rounded bg-teal/10" /> Đang mở
           </span>
           <span className="inline-flex items-center gap-1.5">
             <span className="h-3 w-6 rounded bg-coral/15" /> Đã đóng
@@ -165,23 +167,38 @@ export function HostCalendar({
                       );
                     }
                     const key = `${room.roomTypeId}-${date}`;
-                    const isOpen = availability[key] ?? true;
+                    const isOpen = days[key]?.available ?? true;
+                    const override = days[key]?.inventory;
                     const isSaving = saving[key] ?? false;
                     return (
                       <td key={date} className={`px-1 py-2 text-center ${isWeekend(date) ? "bg-sand/40" : ""}`}>
                         <button
                           type="button"
-                          onClick={() => toggle(room.roomTypeId as string, date)}
+                          onClick={() => updateDay(room.roomTypeId as string, date, { available: !isOpen })}
                           disabled={isSaving}
                           aria-pressed={!isOpen}
-                          aria-label={`${room.name} ${formatDateShort(date)}: ${isOpen ? "còn trống" : "đã đóng"}`}
+                          aria-label={`${room.name} ${formatDateShort(date)}: ${isOpen ? "đang mở" : "đã đóng"}`}
                           className={`h-8 w-full rounded-md text-[11px] font-bold transition disabled:opacity-50 ${
                             isOpen ? "bg-teal/10 text-teal-dark hover:bg-teal/20" : "bg-coral/15 text-coral-dark"
                           }`}
                           title={isOpen ? "Đang mở" : "Đang đóng"}
                         >
-                          {isSaving ? "…" : isOpen ? "Trống" : "Đóng"}
+                          {isSaving ? "…" : isOpen ? "Mở" : "Đóng"}
                         </button>
+                        {override != null ? (
+                          <div className="mt-1 text-[10px]">
+                            <p>Mức riêng: {override}</p>
+                            <button
+                              type="button"
+                              className="font-bold text-teal-dark underline disabled:opacity-50"
+                              disabled={isSaving}
+                              aria-label={`${room.name} ${formatDateShort(date)}: dùng số phòng mặc định`}
+                              onClick={() => updateDay(room.roomTypeId as string, date, { resetInventory: true })}
+                            >
+                              Về mặc định
+                            </button>
+                          </div>
+                        ) : null}
                       </td>
                     );
                   })}
@@ -191,8 +208,9 @@ export function HostCalendar({
           </table>
         </div>
         <p className="mt-3 text-xs text-muted">
-          Lưu ý: giá theo từng đêm sẽ được bổ sung cùng module khuyến mãi; hiện tại giá cơ bản của
-          phòng được dùng cho mọi đêm.
+          Đóng hoặc mở không đổi số phòng riêng của ngày đó. Chọn “Về mặc định” để dùng số phòng
+          cơ bản, kể cả khi số này thay đổi sau đó. Ngày đang đóng vẫn đóng.
+          Giá cơ bản của phòng được dùng cho mọi đêm.
         </p>
       </div>
     </div>

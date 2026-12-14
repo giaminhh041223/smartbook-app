@@ -33,14 +33,21 @@ export async function POST(request: Request) {
 
   let body: Record<string, unknown>;
   try {
-    body = (await request.json()) as Record<string, unknown>;
+    const parsed: unknown = await request.json();
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      return NextResponse.json({ error: "invalid_json" }, { status: 400 });
+    }
+    body = parsed as Record<string, unknown>;
   } catch {
     return NextResponse.json({ error: "invalid_json" }, { status: 400 });
   }
 
   const roomTypeId = text(body.roomTypeId);
   const date = text(body.date);
-  const available = body.available === true;
+  const resetInventory = body.resetInventory === true;
+  if (resetInventory ? body.available !== undefined : typeof body.available !== "boolean") {
+    return NextResponse.json({ error: "invalid_calendar_action" }, { status: 400 });
+  }
 
   if (!UUID.test(roomTypeId)) {
     return NextResponse.json({ error: "invalid_room" }, { status: 400 });
@@ -51,12 +58,13 @@ export async function POST(request: Request) {
 
   try {
     const result = await withTransaction(async (client) => {
+      // Serialize changes with reserveRoom and edits to the room's base inventory.
       const rows = await client.query<{ host_id: string; rooms_left: number }>(
         `select hp.host_id, rt.rooms_left
          from room_types rt
          join host_rooms hr on hr.room_type_id = rt.id
          join host_properties hp on hp.id = hr.host_property_id
-         where rt.id = $1 limit 1`,
+         where rt.id = $1 limit 1 for update of rt`,
         [roomTypeId],
       );
       const room = rows.rows[0];
@@ -65,16 +73,29 @@ export async function POST(request: Request) {
         throw new Error("forbidden");
       }
 
-      const inventory = available ? room.rooms_left : 0;
-      await client.query(
-        `insert into calendar_days (room_type_id, date, available, inventory)
-         values ($1, $2, $3, $4)
-         on conflict (room_type_id, date)
-         do update set available = excluded.available, inventory = excluded.inventory`,
-        [roomTypeId, date, available, inventory],
-      );
+      // NULL inherits rooms_left. Old snapshots and intentional overrides (even
+      // zero) look alike, so only an explicit reset may clear a stored value.
+      type Day = { available: boolean; inventory: number | null };
+      const days = resetInventory
+        ? await client.query<Day>(
+            `update calendar_days set inventory = null
+             where room_type_id = $1 and date = $2
+             returning available, inventory`,
+            [roomTypeId, date],
+          )
+        : await client.query<Day>(
+            `insert into calendar_days (room_type_id, date, available)
+             values ($1, $2, $3)
+             on conflict (room_type_id, date)
+             do update set available = excluded.available
+             returning available, inventory`,
+            [roomTypeId, date, body.available],
+          );
 
-      return { roomTypeId, date, available, inventory };
+      const available = days.rows[0]?.available ?? true;
+      const inventoryOverride = days.rows[0]?.inventory ?? null;
+      const inventory = available ? (inventoryOverride ?? room.rooms_left) : 0;
+      return { roomTypeId, date, available, inventory, inventoryOverride };
     });
 
     if (!result) {

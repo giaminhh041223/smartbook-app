@@ -6,7 +6,6 @@ import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import type { Hotel, RoomType, SearchQuery } from "@/lib/types";
 import { formatDate, nightsBetween, vnd } from "@/lib/format";
-import { useApp } from "@/lib/store";
 
 type Props = {
   hotel: Hotel;
@@ -32,7 +31,6 @@ const ERROR_TEXT: Record<string, string> = {
 
 export function BookingForm({ hotel, room, qty, query, initialName = "", initialEmail = "" }: Props) {
   const router = useRouter();
-  const { addBooking } = useApp();
   const nights = nightsBetween(query.checkin, query.checkout);
   const roomTotal = room.price * nights * qty;
   const taxTotal = Math.round(roomTotal * room.taxRate);
@@ -91,7 +89,7 @@ export function BookingForm({ hotel, room, qty, query, initialName = "", initial
       }
 
       const data = (await response.json().catch(() => ({}))) as {
-        booking?: { id?: string; code?: string; total?: number };
+        booking?: { code?: string };
         error?: string;
         date?: string;
         availableRooms?: number;
@@ -106,24 +104,7 @@ export function BookingForm({ hotel, room, qty, query, initialName = "", initial
         return;
       }
 
-      const booking = addBooking({
-        id: data.booking.id,
-        code: data.booking.code,
-        hotelName: hotel.name,
-        hotelSlug: hotel.slug,
-        roomName: room.name,
-        checkIn: query.checkin,
-        checkOut: query.checkout,
-        nights,
-        guests: query.adults + query.children,
-        rooms: qty,
-        total: data.booking.total ?? total,
-        guestName: guestName.trim(),
-        guestEmail: guestEmail.trim(),
-        guestPhone: guestPhone.trim() || undefined,
-        source: "supabase",
-      });
-      router.push(`/booking/confirmation?code=${encodeURIComponent(booking.code)}`);
+      router.push(`/booking/confirmation?code=${encodeURIComponent(data.booking.code)}`);
     } catch {
       setError("Không kết nối được máy chủ. Kiểm tra mạng và thử lại.");
     } finally {

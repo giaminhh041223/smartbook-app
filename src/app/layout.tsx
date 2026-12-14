@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { Be_Vietnam_Pro, Manrope } from "next/font/google";
 import "./globals.css";
-import { AppProvider } from "@/lib/store";
 import { SITE_DESCRIPTION, SITE_NAME, SITE_URL } from "@/lib/site";
 
 const beVietnam = Be_Vietnam_Pro({
@@ -57,7 +56,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="vi" data-scroll-behavior="smooth" className={`${beVietnam.variable} ${manrope.variable}`}>
       <body className="min-h-screen bg-cream text-ink antialiased">
-        <AppProvider>{children}</AppProvider>
+        {children}
       </body>
     </html>
   );

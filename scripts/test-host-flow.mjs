@@ -66,6 +66,7 @@ let hostCookie;
 let adminCookie;
 let property;
 let roomTypeId;
+let createdCalendarDay = false;
 
 try {
   await db.connect();
@@ -162,26 +163,36 @@ try {
   assert.match(propertiesHtml, /Sông Hàn Riverside Hotel/);
   console.log("PASS  host pages render live property data");
 
+  const existingDay = await db.query(
+    "select 1 from calendar_days where room_type_id = $1 and date = $2",
+    [roomTypeId, calendarDateISO],
+  );
+  assert.equal(existingDay.rows.length, 0, "refuse to overwrite an existing calendar day");
   const closed = await api(hostCookie, "/api/host-calendar", {
     method: "POST",
     body: JSON.stringify({ roomTypeId, date: calendarDateISO, available: false }),
   });
   assert.equal(closed.response.status, 200, JSON.stringify(closed.data));
+  createdCalendarDay = true;
+  assert.equal(closed.data.calendar.inventory, 0);
   const closedRow = await db.query(
     "select available, inventory from calendar_days where room_type_id = $1 and date = $2",
     [roomTypeId, calendarDateISO],
   );
   assert.equal(closedRow.rows[0].available, false);
-  assert.equal(closedRow.rows[0].inventory, 0);
+  assert.equal(closedRow.rows[0].inventory, null);
 
-  await api(hostCookie, "/api/host-calendar", {
+  const opened = await api(hostCookie, "/api/host-calendar", {
     method: "POST",
     body: JSON.stringify({ roomTypeId, date: calendarDateISO, available: true }),
   });
-  await db.query("delete from calendar_days where room_type_id = $1 and date = $2", [
-    roomTypeId,
-    calendarDateISO,
-  ]);
+  assert.equal(opened.response.status, 200, JSON.stringify(opened.data));
+  const openedRow = await db.query(
+    "select available, inventory from calendar_days where room_type_id = $1 and date = $2",
+    [roomTypeId, calendarDateISO],
+  );
+  assert.equal(openedRow.rows[0].available, true);
+  assert.equal(openedRow.rows[0].inventory, null, "opening must not snapshot rooms_left");
   console.log("PASS  host calendar persists close/open in DB");
 
   const booking = await api(hostCookie, "/api/bookings", {
@@ -235,9 +246,11 @@ try {
   if (createdBookingId) {
     await db.query("delete from bookings where id = $1", [createdBookingId]).catch(() => {});
   }
-  await db.query("delete from calendar_days where room_type_id = $1 and date = $2", [
-    roomTypeId,
-    calendarDateISO,
-  ]).catch(() => {});
+  if (createdCalendarDay) {
+    await db.query(
+      "delete from calendar_days where room_type_id = $1 and date = $2 and inventory is null",
+      [roomTypeId, calendarDateISO],
+    ).catch(() => {});
+  }
   await db.end().catch(() => {});
 }

@@ -12,6 +12,7 @@ import { Icon, amenityIcon } from "@/components/icons";
 import { loadHotelBySlug } from "@/lib/data";
 import { getRoomAvailability, hasDatabase } from "@/lib/db";
 import { parseSearchQuery } from "@/lib/search";
+import { cheapestRoom, stayParams } from "@/lib/room-selection";
 import { formatDate, scoreLabel, typeLabel, vnd } from "@/lib/format";
 
 type Params = Promise<{ slug: string }>;
@@ -66,10 +67,7 @@ export default async function HotelPage({
       console.error("[hotel] availability lookup failed:", error);
     }
   }
-  const availablePrices = hotel.rooms
-    .filter((room) => !roomAvailability || (roomAvailability[room.id] ?? 0) > 0)
-    .map((room) => room.price);
-  const lowestAvailablePrice = availablePrices.length > 0 ? Math.min(...availablePrices) : null;
+  const offer = cheapestRoom(hotel.rooms, query, roomAvailability);
   const reviews = hotel.reviews.slice(0, 4);
   const locationScore = Math.min(10, hotel.rating + 0.4);
   const cleanlinessScore = Math.min(10, hotel.rating + 0.1);
@@ -311,20 +309,21 @@ export default async function HotelPage({
 
         <aside className="lg:sticky lg:top-24 lg:self-start">
           <div className="card p-5">
-            <p className="text-xs font-semibold uppercase tracking-wider text-muted">Giá từ</p>
-            <p className="mt-1 text-2xl font-extrabold">
-              {vnd(lowestAvailablePrice ?? hotel.priceFrom)}
-            </p>
-            <p className="text-xs text-muted">/ đêm · chưa gồm thuế/phí</p>
-            {roomAvailability && lowestAvailablePrice === null ? (
-              <p className="mt-2 rounded-lg bg-coral/10 px-3 py-2 text-xs font-semibold text-coral-dark">
-                Hết phòng cho khoảng ngày đã chọn.
+            {offer ? (
+              <>
+                <p className="text-xs font-semibold uppercase tracking-wider text-muted">Giá từ</p>
+                <p className="mt-1 text-2xl font-extrabold">{vnd(offer.price)}</p>
+                <p className="text-xs text-muted">/ phòng / đêm · chưa gồm thuế/phí</p>
+              </>
+            ) : (
+              <p className="rounded-lg bg-coral/10 px-3 py-2 text-xs font-semibold text-coral-dark">
+                Không có hạng phòng phù hợp với số phòng và số khách đã chọn.
               </p>
-            ) : null}
+            )}
             <div className="mt-4 rounded-xl bg-sand p-3 text-sm">
               <p className="font-bold">{formatDate(query.checkin)} → {formatDate(query.checkout)}</p>
               <p className="mt-1 text-xs text-muted">
-                {query.adults} khách · {query.rooms} phòng
+                {query.adults + query.children} khách · {query.rooms} phòng
               </p>
             </div>
             <a href="#rooms" className="btn btn-primary mt-4 w-full">
@@ -349,7 +348,12 @@ export default async function HotelPage({
       </div>
 
       <section id="rooms" className="mt-12 scroll-mt-40">
-        <RoomTable hotel={hotel} query={query} availability={roomAvailability} />
+        <RoomTable
+          key={`${hotel.id}:${stayParams(query)}`}
+          hotel={hotel}
+          query={query}
+          availability={roomAvailability}
+        />
       </section>
     </div>
   );

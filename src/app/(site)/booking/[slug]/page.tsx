@@ -4,6 +4,8 @@ import { BookingForm } from "@/components/booking-form";
 import { BookingSteps } from "@/components/booking-steps";
 import { requireUser } from "@/lib/auth-server";
 import { loadHotelBySlug } from "@/lib/data";
+import { getRoomAvailability, hasDatabase } from "@/lib/db";
+import { bookingHref, roomIssue, stayParams } from "@/lib/room-selection";
 import { parseSearchQuery } from "@/lib/search";
 
 type Params = Promise<{ slug: string }>;
@@ -22,30 +24,44 @@ export default async function BookingPage({
   const sp = await searchParams;
   const hotel = await loadHotelBySlug(slug);
   if (!hotel) notFound();
-  const query = parseSearchQuery(sp);
+  // Older links may have qty only, or a stale search count alongside the chosen qty.
+  const requested = sp.qty ?? sp.rooms;
+  const rawQty = Array.isArray(requested) ? requested[0] : requested;
+  const query = parseSearchQuery({ ...sp, rooms: rawQty });
+  const hotelHref = `/hotel/${hotel.slug}?${stayParams(query)}#rooms`;
   const roomId = Array.isArray(sp.room) ? sp.room[0] : sp.room;
-  if (!roomId) redirect(`/hotel/${hotel.slug}#rooms`);
+  if (!roomId || (rawQty !== undefined && Number(rawQty) !== query.rooms)) redirect(hotelHref);
   const room = hotel.rooms.find((item) => item.id === roomId);
-  if (!room || room.roomsLeft < 1) notFound();
-  const rawQty = Array.isArray(sp.qty) ? sp.qty[0] : sp.qty;
-  const qty = Math.min(Math.max(1, Math.trunc(Number(rawQty) || 1)), room.roomsLeft);
+  if (!room) notFound();
+  const user = await requireUser(bookingHref(hotel.slug, room.id, query));
 
-  const nextParams = new URLSearchParams({
-    room: room.id,
-    qty: String(qty),
-    checkin: query.checkin,
-    checkout: query.checkout,
-    adults: String(query.adults),
-    children: String(query.children),
-  });
-  const user = await requireUser(`/booking/${hotel.slug}?${nextParams.toString()}`);
+  // Recheck after login without reducing the order. The transaction checks again on submit.
+  let issue: string | null;
+  try {
+    const availability = hasDatabase()
+      ? await getRoomAvailability(hotel.id, query.checkin, query.checkout)
+      : null;
+    issue = roomIssue(room, query, availability);
+  } catch (error) {
+    console.error("[booking] availability lookup failed:", error);
+    issue = "Chưa kiểm tra được số phòng trống. Vui lòng thử lại.";
+  }
+  if (issue) {
+    return (
+      <div className="container-page py-6">
+        <h1 className="section-title text-2xl">Vui lòng chọn lại phòng</h1>
+        <p className="my-4" role="status">{issue}</p>
+        <Link href={hotelHref} className="btn btn-primary">Xem lại các hạng phòng</Link>
+      </div>
+    );
+  }
 
   return (
     <div className="container-page py-6">
       <nav className="flex flex-wrap items-center gap-1.5 text-xs text-muted">
         <Link href="/" className="hover:text-teal">Trang chủ</Link>
         <span>/</span>
-        <Link href={`/hotel/${hotel.slug}`} className="hover:text-teal">{hotel.name}</Link>
+        <Link href={hotelHref} className="hover:text-teal">{hotel.name}</Link>
         <span>/</span>
         <span className="font-semibold text-ink">Đặt phòng</span>
       </nav>
@@ -62,7 +78,7 @@ export default async function BookingPage({
         <BookingForm
           hotel={hotel}
           room={room}
-          qty={qty}
+          qty={query.rooms}
           query={query}
           initialName={user.fullName}
           initialEmail={user.email}

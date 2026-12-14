@@ -4,7 +4,6 @@ export const metadata = { title: "Chính sách cookie" };
 
 const KEYS = [
   ["smartbook.favorites", "Danh sách ID chỗ nghỉ bạn đã lưu.", "Đến khi xóa."],
-  ["smartbook.bookings", "Bản sao booking gần nhất để hiển thị trang xác nhận trong phiên.", "Đến khi xóa."],
   ["smartbook.hostDraft", "Bản nháp quy trình đăng chỗ nghỉ.", "Đến khi gửi hoặc xóa."],
 ];
 
@@ -62,6 +61,7 @@ export default function CookiesPage() {
 
           <section>
             <h2 className="font-display text-xl font-extrabold text-ink">Lưu trữ cục bộ</h2>
+            <p className="mt-2">Xác nhận đặt phòng được truy xuất sau khi đăng nhập; SmartBook không ghi bản sao đặt phòng mới vào bộ nhớ trình duyệt.</p>
             <div
               className="mt-3 overflow-x-auto"
               tabIndex={0}

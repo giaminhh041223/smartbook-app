@@ -28,7 +28,7 @@ const pg = new PGlite();
 try {
   const format = load("format");
   const { reserveRoom } = load("booking", { "server-only": {}, "./format": format });
-  const { getAvailableHotelPrices, getRoomAvailability } = load("db", {
+  const { getAvailableHotelPrices, getRoomAvailability, getHotelFull, getHotelSummaries } = load("db", {
     "server-only": {},
     pg: { Pool: class { query(sql, args) { return pg.query(sql, args); } } },
   });
@@ -37,7 +37,8 @@ try {
     create table hotels(id text primary key, status text);
     create table room_types(id text primary key, hotel_id text, price int, rooms_left smallint,
                             max_guests smallint, tax_rate numeric, refundable boolean);
-    create table calendar_days(room_type_id text, date date, available boolean, inventory smallint);
+    create table calendar_days(room_type_id text, date date, available boolean, inventory smallint,
+                               unique (room_type_id, date));
     create table bookings(room_type_id text, check_in date, check_out date, rooms smallint, status text);
     insert into hotels values
       ('main','live'), ('closed','live'), ('dual','live'), ('paused','paused'), ('draft','draft');
@@ -89,6 +90,107 @@ try {
   const { defaultSearchQuery, filterHotels } = load("search", { "./format": format });
   assert.equal(filterHotels([sample], { ...defaultSearchQuery(), destination: "Da Nang" }).length, 1);
   console.log("PASS  availability, capacity, listing status and destination matching");
+
+  // Exercise the real host toggle against the same SQL that search, detail and
+  // checkout use. Freeze the date; do not import application auth or a DB client.
+  const roomTypeId = "00000000-0000-4000-8000-000000000001";
+  await pg.exec(`
+    create table host_properties(id text primary key, host_id text, hotel_id text, status text,
+                                 policies jsonb, updated_at timestamptz);
+    create table host_rooms(host_property_id text, room_type_id text);
+    insert into hotels values ('host','live');
+    insert into room_types values ('${roomTypeId}','host',90,3,2,.13,true);
+    insert into host_properties values ('hp','owner','host','live','{}',now());
+    insert into host_rooms values ('hp','${roomTypeId}');
+    alter table calendar_days add column price int, add column min_nights smallint default 1;
+  `);
+  const { POST } = load("../app/api/host-calendar/route", {
+    "next/server": { NextResponse: Response },
+    "@/lib/db": { withTransaction: (fn) => pg.transaction(fn) },
+    "@/lib/auth-server": { getSessionUser: async () => ({ id: "owner", role: "host" }) },
+    "@/lib/format": { ...format, todayISO: () => start },
+    "@/lib/request": { originAllowed: () => true },
+    "@/lib/rate-limit": { rateLimit: () => ({ allowed: true }) },
+  });
+  async function changeDay(action, status = 200) {
+    const response = await POST(new Request("http://localhost/api/host-calendar", {
+      method: "POST",
+      body: JSON.stringify({ roomTypeId, date: start, ...action }),
+    }));
+    const result = await response.json();
+    assert.equal(response.status, status, JSON.stringify(result));
+    return result.calendar;
+  }
+  const nextDay = format.addDaysISO(start, 1);
+  const remaining = async () => (await getRoomAvailability("host", start, nextDay))[roomTypeId];
+  assert.equal((await changeDay({ available: false })).inventory, 0);
+  assert.equal(await remaining(), 0);
+  const opened = await changeDay({ available: true });
+  assert.equal(opened.inventoryOverride, null);
+  assert.equal(opened.inventory, 3);
+  await pg.query("update room_types set rooms_left = 1 where id = $1", [roomTypeId]);
+  assert.equal(await remaining(), 1, "reopened day inherits a reduced base inventory");
+  assert.equal((await getAvailableHotelPrices(start, nextDay, 2, 2)).has("host"), false);
+  await assert.rejects(
+    pg.transaction((tx) => reserveRoom(tx, "host", roomTypeId, start, nextDay, 2, 2)),
+    { code: "not_available", status: 409 },
+  );
+  await pg.query("update room_types set rooms_left = 3 where id = $1", [roomTypeId]);
+  assert.equal(await remaining(), 3, "an increase is inherited too");
+  await pg.query(
+    "update calendar_days set inventory = 1, price = 120, min_nights = 2 where room_type_id = $1",
+    [roomTypeId],
+  );
+  assert.equal((await changeDay({ available: false })).inventoryOverride, 1);
+  assert.equal(await remaining(), 0, "closing overrides, but does not erase, a custom limit");
+  assert.equal((await changeDay({ available: true })).inventory, 1);
+  assert.equal(await remaining(), 1);
+  await pg.query("update calendar_days set inventory = 0 where room_type_id = $1", [roomTypeId]);
+  await changeDay({ available: false });
+  await changeDay({ available: true, resetInventory: true }, 400);
+  assert.equal((await changeDay({ available: true })).inventory, 0, "never infer the intent of a stored zero");
+  await changeDay({ available: false });
+  const reset = await changeDay({ resetInventory: true });
+  assert.equal(reset.available, false, "resetting the override does not open a closed day");
+  assert.equal(reset.inventoryOverride, null);
+  assert.equal((await changeDay({ available: true })).inventory, 3);
+  const day = await pg.query("select price, min_nights from calendar_days where room_type_id = $1", [roomTypeId]);
+  assert.deepEqual(day.rows[0], { price: 120, min_nights: 2 });
+  console.log("PASS  host calendar inheritance, explicit overrides, closure and opt-in reset");
+
+  // A live listing with no rooms isolates the policy query from rate-plan fixtures.
+  await pg.exec(`
+    alter table hotels add column slug text, add column destination_id text, add column rating numeric,
+                       add column review_count int, add column highlights jsonb;
+    alter table room_types add column sort_order int;
+    create table destinations(id text, slug text, name text, region text);
+    create table hotel_images(hotel_id text, url text, alt text, sort_order int, source_url text,
+                              author text, license text, license_url text, is_illustrative boolean);
+    create table amenities(id int, name text);
+    create table hotel_amenities(hotel_id text, amenity_id int);
+    create table reviews(id text, hotel_id text, author text, country text, score numeric, title text,
+                         body text, stay_date date, hidden boolean, created_at timestamptz);
+    insert into destinations values ('dest','demo','Demo','Demo');
+    insert into hotels(id,status,slug,destination_id,highlights)
+      values ('pets','live','demo','dest','["Cho phép thú nuôi"]');
+    insert into amenities values (1,'Cho phép thú nuôi');
+    insert into hotel_amenities values ('pets',1);
+    insert into host_properties values
+      ('approved','owner','pets','live','{"pets":true}','2026-01-01'),
+      ('draft','owner','pets','in_review','{"pets":false}','2026-02-01');
+  `);
+  const listing = await getHotelFull("demo");
+  assert.equal(listing.policies.pets, "Được phép");
+  assert.ok(listing.amenities.includes("Cho phép thú nuôi"));
+  assert.equal((await getHotelSummaries()).length, 1, "multiple submissions must not duplicate hotels");
+  await pg.exec(`update host_properties set policies = '{"pets":false}' where id = 'approved'`);
+  const changed = await getHotelFull("demo");
+  assert.equal(changed.policies.pets, "Không được phép");
+  assert.equal(changed.highlights.includes("Cho phép thú nuôi"), false);
+  assert.equal(changed.amenities.includes("Cho phép thú nuôi"), false);
+  await pg.exec(`update host_properties set policies = '{"pets":"true"}' where id = 'approved'`);
+  assert.equal((await getHotelFull("demo")).policies.pets, "Không được phép", "only a JSON boolean opts in");
+  console.log("PASS  published pet policy, host changes and stale labels");
 } finally {
   await pg.close();
 }

@@ -101,7 +101,16 @@ npm run test:host-flow          # tạo listing → duyệt → calendar → boo
 npm run test:admin-flow         # role, moderation, admin cancel, audit
 ```
 
-Các test cần `SMOKE_EMAIL`, `SMOKE_PASSWORD` (có thể dùng host demo), admin demo credentials và `DATABASE_URL` trong môi trường/.env.local. CI workflow ở `.github/workflows/ci.yml` chỉ chạy lint/typecheck/build (không cần DB).
+Các bài smoke, booking-integrity, host-flow và admin-flow cần môi trường thử nghiệm riêng với tài khoản demo và `DATABASE_URL`; không dùng cơ sở dữ liệu production.
+
+CI sinh kiểu route trước typecheck, chạy build và các bài kiểm thử hồi quy cô lập dưới đây. Bài kiểm luồng demo áp dụng migration trên PGlite trong bộ nhớ và gọi các route với phiên thử giả lập; nó không mở trình duyệt hoặc kết nối Supabase:
+
+```bash
+node scripts/test-availability.mjs
+node scripts/test-room-quantity.mjs
+node scripts/test-booking-confirmation.mjs
+node scripts/test-demo-flow.mjs
+```
 
 ## Tài khoản demo
 

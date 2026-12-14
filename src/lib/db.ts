@@ -69,6 +69,7 @@ type HotelRow = {
   beachfront: boolean;
   free_cancellation: boolean;
   breakfast_included: boolean;
+  pets_allowed: boolean | null;
   description: string;
   highlights: unknown;
   source: string;
@@ -146,11 +147,11 @@ function dateValue(value: string | Date) {
   return String(value).slice(0, 10);
 }
 
-function defaultPolicies(): HotelPolicies {
+function hotelPolicies(petsAllowed: boolean | null): HotelPolicies {
   return {
     checkIn: "14:00",
     checkOut: "12:00",
-    pets: "Không được phép",
+    pets: petsAllowed === true ? "Được phép" : "Không được phép",
     children: "Tất cả trẻ em đều được chào đón",
     payment: "Thẻ ngân hàng, tiền mặt",
   };
@@ -170,6 +171,8 @@ function imageFromRow(row: ImageRow): HotelImage {
 }
 
 function hotelFromRow(row: HotelRow, images: HotelImage[], amenities: string[]): Hotel {
+  // A host can change the policy without rewriting old amenity labels.
+  const matchesPolicy = (label: string) => row.pets_allowed === true || label !== "Cho phép thú nuôi";
   return {
     id: row.id,
     slug: row.slug,
@@ -194,12 +197,12 @@ function hotelFromRow(row: HotelRow, images: HotelImage[], amenities: string[]):
     freeCancellation: row.free_cancellation,
     breakfastIncluded: row.breakfast_included,
     description: row.description,
-    highlights: jsonArray<string>(row.highlights),
+    highlights: jsonArray<string>(row.highlights).filter(matchesPolicy),
     images,
-    amenities,
+    amenities: amenities.filter(matchesPolicy),
     rooms: [],
     reviews: [],
-    policies: defaultPolicies(),
+    policies: hotelPolicies(row.pets_allowed),
     source: row.source === "osm" ? "osm" : "synthetic",
     osmType: row.osm_type ?? undefined,
     osmId: row.osm_id ? num(row.osm_id) : undefined,
@@ -209,7 +212,12 @@ function hotelFromRow(row: HotelRow, images: HotelImage[], amenities: string[]):
 }
 
 const HOTEL_SELECT = `
-  select h.*, d.slug as destination_slug, d.name as destination_name, d.region as destination_region
+  select h.*, d.slug as destination_slug, d.name as destination_name, d.region as destination_region,
+         (select (hp.policies -> 'pets') = 'true'::jsonb
+          from host_properties hp
+          where hp.hotel_id = h.id and hp.status = 'live'
+          order by hp.updated_at desc, hp.id desc
+          limit 1) as pets_allowed
   from hotels h
   join destinations d on d.id = h.destination_id
 `;

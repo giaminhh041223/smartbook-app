@@ -18,6 +18,10 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm run typecheck
+      - run: node scripts/test-availability.mjs
+      - run: node scripts/test-room-quantity.mjs
+      - run: node scripts/test-booking-confirmation.mjs
+      - run: node scripts/test-demo-flow.mjs
       - run: npm run build
         env:
           NEXT_PUBLIC_SITE_URL: https://smartbook.example
