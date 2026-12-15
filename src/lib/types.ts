@@ -91,7 +91,14 @@ export type Hotel = {
   attribution?: string;
 };
 
-export type BookingStatus = "pending" | "confirmed" | "cancelled" | "completed";
+export type BookingStatus =
+  | "pending_payment"
+  | "confirmed"
+  | "partially_cancelled"
+  | "cancelled"
+  | "expired"
+  | "unfulfillable"
+  | "completed";
 
 export type Booking = {
   id: string;
@@ -114,6 +121,7 @@ export type Booking = {
   refundTotal?: number;
   cancelledAt?: string | null;
   refundable?: boolean;
+  expiresAt?: string | null;
   reviewId?: string | null;
   reviewScore?: number | null;
 };

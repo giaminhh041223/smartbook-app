@@ -23,7 +23,9 @@ export default async function AdminBookingsPage({ searchParams }: { searchParams
     }
     return true;
   });
-  const statuses = ["all", "confirmed", "pending", "cancelled", "completed"] as const;
+  const statuses = [
+    "all", "confirmed", "pending_payment", "partially_cancelled", "cancelled", "expired", "unfulfillable", "completed",
+  ] as const;
   const today = todayISO();
 
   return (
@@ -77,7 +79,9 @@ export default async function AdminBookingsPage({ searchParams }: { searchParams
             {filtered.slice(0, 150).map((booking) => {
               const canCancel =
                 booking.checkIn > today &&
-                (booking.status === "confirmed" || booking.status === "pending");
+                (booking.status === "confirmed" ||
+                  booking.status === "partially_cancelled" ||
+                  booking.status === "pending_payment");
               return (
                 <tr key={booking.id} className="border-t border-line align-top">
                   <td className="px-4 py-3 font-mono text-xs font-bold whitespace-nowrap">{booking.code}</td>

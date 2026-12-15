@@ -12,8 +12,11 @@ import { Icon, amenityIcon } from "@/components/icons";
 import { loadHotelBySlug } from "@/lib/data";
 import { getRoomAvailability, hasDatabase } from "@/lib/db";
 import { parseSearchQuery } from "@/lib/search";
+import { AlternativesPanel, dateLabel } from "@/components/alternatives-panel";
+import { nightlyAround } from "@/lib/alternatives";
+import { suggestDates } from "@/lib/alternatives-plan";
 import { cheapestRoom, stayParams } from "@/lib/room-selection";
-import { formatDate, scoreLabel, typeLabel, vnd } from "@/lib/format";
+import { formatDate, scoreLabel, todayISO, typeLabel, vnd } from "@/lib/format";
 
 type Params = Promise<{ slug: string }>;
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
@@ -68,6 +71,23 @@ export default async function HotelPage({
     }
   }
   const offer = cheapestRoom(hotel.rooms, query, roomAvailability);
+  // BR-03: nothing is free for these dates, so look at the days around them.
+  let dateLinks: { href: string; label: string; note?: string }[] = [];
+  if (!offer && roomAvailability !== null) {
+    try {
+      const nightly = await nightlyAround(hotel.id, query.checkin, query.checkout);
+      dateLinks = suggestDates({
+        nightly, checkin: query.checkin, checkout: query.checkout, today: todayISO(),
+        ok: (available) => cheapestRoom(hotel.rooms, query, available) !== null,
+      }).map((item) => ({
+        href: `/hotel/${hotel.slug}?${stayParams({ ...query, checkin: item.checkin, checkout: item.checkout })}#rooms`,
+        label: dateLabel(item.checkin, item.checkout),
+        note: item.shift > 0 ? `+${item.shift} ngày` : `${item.shift} ngày`,
+      }));
+    } catch (error) {
+      console.error("[hotel] alternatives failed:", error);
+    }
+  }
   const reviews = hotel.reviews.slice(0, 4);
   const locationScore = Math.min(10, hotel.rating + 0.4);
   const cleanlinessScore = Math.min(10, hotel.rating + 0.1);
@@ -329,6 +349,9 @@ export default async function HotelPage({
             <a href="#rooms" className="btn btn-primary mt-4 w-full">
               Xem phòng trống
             </a>
+            <Link href={`/transfer/${hotel.slug}`} className="btn btn-outline mt-2 w-full" data-testid="transfer-link">
+              Chỉ đặt xe đưa đón
+            </Link>
             <div className="mt-3 space-y-1.5 rounded-xl bg-sand/70 p-3 text-[11px] text-muted">
               <p className="flex items-center gap-2">
                 <Icon name="check" size={13} className="text-teal-dark" />
@@ -348,6 +371,7 @@ export default async function HotelPage({
       </div>
 
       <section id="rooms" className="mt-12 scroll-mt-40">
+        {!offer && roomAvailability !== null ? <AlternativesPanel dates={dateLinks} rooms={[]} /> : null}
         <RoomTable
           key={`${hotel.id}:${stayParams(query)}`}
           hotel={hotel}

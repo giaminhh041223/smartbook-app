@@ -9,7 +9,7 @@ export function AdminRoleSelect({
   isSelf,
 }: {
   userId: string;
-  role: "customer" | "host" | "admin";
+  role: "customer" | "host" | "admin" | "partner";
   isSelf: boolean;
 }) {
   const router = useRouter();
@@ -63,6 +63,7 @@ export function AdminRoleSelect({
           <option value="customer">customer</option>
           <option value="host">host</option>
           <option value="admin">admin</option>
+          {role === "partner" ? <option value="partner" disabled>partner (gán ở Vận chuyển)</option> : null}
         </select>
         <button
           type="button"

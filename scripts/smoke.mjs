@@ -117,7 +117,7 @@ await test("valid booking page requires login", async () => {
 });
 
 await test("host, admin and account require login", async () => {
-  for (const path of ["/host", "/admin", "/account"]) {
+  for (const path of ["/host", "/admin", "/admin/transport", "/admin/incidents", "/admin/finance", "/admin/reports", "/host/front-desk", "/host/reports", "/host/kiosk", "/partner", "/partner/fleet", "/partner/reports", "/account"]) {
     const { response } = await request(path);
     assert.equal(response.status, 307, `${path} should redirect`);
     assert.match(response.headers.get("location") ?? "", /\/login\?next=/, `${path} target`);
@@ -149,6 +149,65 @@ await test("auth/me returns null user without session", async () => {
   const { response, body } = await request("/api/auth/me");
   assert.equal(response.status, 200);
   assert.equal(JSON.parse(body).user, null);
+});
+
+await test("payment start and hold sweep reject anonymous callers", async () => {
+  const pay = await request("/api/bookings/00000000-0000-4000-8000-000000000000/pay", { method: "POST" });
+  assert.equal(pay.response.status, 401);
+  const sweep = await request("/api/internal/hold-sweep", { method: "POST" });
+  assert.equal(sweep.response.status, 401);
+  const wrong = await request("/api/internal/hold-sweep", {
+    method: "POST",
+    headers: { Authorization: "Bearer not-the-secret" },
+  });
+  assert.equal(wrong.response.status, 401);
+});
+
+await test("transfer routes check input and sessions", async () => {
+  const noHotel = await request("/api/transfers/options");
+  assert.equal(noHotel.response.status, 400);
+  const badCount = await request("/api/transfers/options?hotelId=00000000-0000-4000-8000-000000000000&passengers=99");
+  assert.equal(badCount.response.status, 400);
+  const trip = await request("/api/partner/trips/00000000-0000-4000-8000-000000000000", { method: "POST", ...json({ action: "decline" }) });
+  assert.equal(trip.response.status, 401, "partner API needs a session");
+  const fleet = await request("/api/partner/vehicles", { method: "POST", ...json({ plateNumber: "X", vehicleType: "X", capacity: 4 }) });
+  assert.equal(fleet.response.status, 401);
+  const partners = await request("/api/admin/partners", { method: "POST", ...json({ name: "x" }) });
+  assert.equal(partners.response.status, 401, "admin transport API needs a session");
+  const incident = await request("/api/admin/incidents/00000000-0000-4000-8000-000000000000", { method: "POST", ...json({ action: "confirm" }) });
+  assert.equal(incident.response.status, 401, "incident API needs a session");
+  const finance = await request("/api/admin/finance/reconcile", { method: "POST", ...json({ cycle: "2025-03-W1" }) });
+  assert.equal(finance.response.status, 401, "finance API needs a session");
+  const payout = await request("/api/admin/finance/batches/00000000-0000-4000-8000-000000000000", { method: "POST", ...json({ action: "approve" }) });
+  assert.equal(payout.response.status, 401, "payout approval needs a session");
+  const profile = await request("/api/account/profile");
+  assert.equal(profile.response.status, 401, "saved guest details need a session");
+  const allotment = await request("/api/host/allotments", { method: "POST", ...json({}) });
+  assert.equal(allotment.response.status, 401, "allotments need a session");
+  const kioskCall = await request("/api/host/kiosk/check-in", { method: "POST", ...json({ code: "SB-0000-AAAAAA" }) });
+  assert.equal(kioskCall.response.status, 401, "kiosk check-in needs a session");
+  const desk = await request("/api/host/front-desk/bookings", { method: "POST", ...json({}) });
+  assert.equal(desk.response.status, 401, "front desk API needs a session");
+  const report = await request("/api/bookings/00000000-0000-4000-8000-000000000000/incidents", { method: "POST", ...json({ type: "DOUBLE_BOOKED" }) });
+  assert.equal(report.response.status, 401, "incident reports need a session");
+  const fares = await request("/api/admin/route-fares", { method: "POST", ...json({}) });
+  assert.equal(fares.response.status, 401);
+  const transferPage = await request("/transfer/does-not-exist");
+  assert.equal(transferPage.response.status, 404);
+});
+
+await test("payment notifications need a valid signature", async () => {
+  const forged = await request("/api/payments/mock/complete", {
+    method: "POST",
+    ...json({ ref: "SBFORGED", amount: "1000", token: "bad", result: "success" }),
+  });
+  assert.ok([400, 404].includes(forged.response.status), `forged mock callback got ${forged.response.status}`);
+  const ipn = await request("/api/payments/vnpay/ipn?vnp_TxnRef=SBFORGED&vnp_Amount=100&vnp_SecureHash=bad");
+  assert.equal(ipn.response.status, 200);
+  assert.doesNotMatch(ipn.body, /"RspCode":"00"/, "a forged IPN is never confirmed");
+  const back = await request("/api/payments/return?ref=SBUNKNOWN");
+  assert.equal(back.response.status, 303);
+  assert.match(back.response.headers.get("location") ?? "", /\/account$/);
 });
 
 await test("bookings API requires a session", async () => {

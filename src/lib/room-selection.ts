@@ -47,3 +47,60 @@ export function bookingHref(slug: string, roomId: string, query: SearchQuery) {
   params.set("qty", String(query.rooms));
   return `/booking/${slug}?${params}`;
 }
+
+// A booking may combine several room types of one property (BR-02). A selection maps
+// room ids to the number of rooms wanted.
+export type Selection = Record<string, number>;
+
+export function selectedCount(selection: Selection) {
+  return Object.values(selection).reduce((sum, quantity) => sum + quantity, 0);
+}
+
+/** First problem that stops this combination of rooms from being booked, if any. */
+export function selectionIssue(
+  rooms: RoomType[],
+  selection: Selection,
+  query: SearchQuery,
+  availability: Availability,
+) {
+  const chosen = rooms.filter((room) => (selection[room.id] ?? 0) > 0);
+  const total = selectedCount(selection);
+  if (!chosen.length || total < 1) return "Vui lòng chọn ít nhất một phòng";
+  if (total > MAX_ROOMS) return `Mỗi đơn tối đa ${MAX_ROOMS} phòng`;
+  const guests = query.adults + query.children;
+  if (guests > MAX_GUESTS) return `Mỗi đơn tối đa ${MAX_GUESTS} khách`;
+  for (const room of chosen) {
+    const wanted = selection[room.id];
+    const available = availableFor(room, availability);
+    if (available < 1) return `${room.name}: hết phòng cho khoảng ngày đã chọn`;
+    if (available < wanted) return `${room.name}: chỉ còn ${available} phòng`;
+  }
+  const capacity = chosen.reduce((sum, room) => sum + room.maxGuests * selection[room.id], 0);
+  if (guests > capacity) return `${total} phòng không đủ chỗ cho ${guests} khách`;
+  return null;
+}
+
+export function encodeSelection(selection: Selection) {
+  return Object.entries(selection)
+    .filter(([, quantity]) => quantity > 0)
+    .map(([roomId, quantity]) => `${roomId}:${quantity}`)
+    .join(",");
+}
+
+export function decodeSelection(value: string | undefined): Selection {
+  const selection: Selection = {};
+  for (const part of (value ?? "").split(",")) {
+    const [roomId, quantity] = part.split(":");
+    const count = Number(quantity);
+    if (roomId && Number.isInteger(count) && count > 0 && count <= MAX_ROOMS) {
+      selection[roomId] = (selection[roomId] ?? 0) + count;
+    }
+  }
+  return selection;
+}
+
+export function selectionHref(slug: string, selection: Selection, query: SearchQuery) {
+  const params = stayParams({ ...query, rooms: selectedCount(selection) });
+  params.set("sel", encodeSelection(selection));
+  return `/booking/${slug}?${params}`;
+}

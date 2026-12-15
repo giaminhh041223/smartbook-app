@@ -1,13 +1,19 @@
 import Link from "next/link";
 import type { ConfirmationBooking } from "@/lib/booking-confirmation";
-import { formatDate, statusLabel, statusTone, vnd } from "@/lib/format";
+import { formatDate, formatDateTime, statusLabel, statusTone, tripStatusLabel, vnd } from "@/lib/format";
+import type { BookingStatus } from "@/lib/types";
+import { BookingIncidents } from "./booking-incidents";
+import { BookingPayment } from "./booking-payment";
 import { BookingSteps } from "./booking-steps";
 import { Icon } from "./icons";
 
-const HEADINGS = {
+const HEADINGS: Record<BookingStatus, string> = {
+  pending_payment: "Hoàn tất đặt phòng",
   confirmed: "Đặt phòng thành công!",
+  partially_cancelled: "Đặt phòng đã hủy một phần",
   cancelled: "Đặt phòng đã hủy",
-  pending: "Đặt phòng đang chờ xác nhận",
+  expired: "Đã hết thời gian giữ phòng",
+  unfulfillable: "Không còn phòng cho đặt phòng này",
   completed: "Kỳ nghỉ đã hoàn tất",
 };
 
@@ -28,6 +34,7 @@ export function BookingConfirmation({ booking }: { booking: ConfirmationBooking 
   return (
     <div className="mx-auto max-w-2xl">
       {confirmed ? <BookingSteps current={3} /> : null}
+      {booking.status === "pending_payment" ? <BookingSteps current={2} /> : null}
       <div className="card overflow-hidden">
         <div className="bg-teal-dark p-8 text-white">
           <div className="grid h-12 w-12 place-items-center rounded-full bg-white/20">
@@ -48,22 +55,26 @@ export function BookingConfirmation({ booking }: { booking: ConfirmationBooking 
           </div>
 
           <dl className="mt-5 grid gap-3 text-sm sm:grid-cols-2">
-            <div>
-              <dt className="label">Nhận phòng</dt>
-              <dd className="font-semibold">{formatDate(booking.checkIn)}</dd>
-            </div>
-            <div>
-              <dt className="label">Trả phòng</dt>
-              <dd className="font-semibold">{formatDate(booking.checkOut)}</dd>
-            </div>
-            <div>
-              <dt className="label">Khách</dt>
-              <dd className="font-semibold">{booking.guests} khách · {booking.rooms} phòng</dd>
-            </div>
-            <div>
-              <dt className="label">Số đêm</dt>
-              <dd className="font-semibold">{booking.nights} đêm</dd>
-            </div>
+            {booking.rooms > 0 ? (
+              <>
+                <div>
+                  <dt className="label">Nhận phòng</dt>
+                  <dd className="font-semibold">{formatDate(booking.checkIn)}</dd>
+                </div>
+                <div>
+                  <dt className="label">Trả phòng</dt>
+                  <dd className="font-semibold">{formatDate(booking.checkOut)}</dd>
+                </div>
+                <div>
+                  <dt className="label">Khách</dt>
+                  <dd className="font-semibold">{booking.guests} khách · {booking.rooms} phòng</dd>
+                </div>
+                <div>
+                  <dt className="label">Số đêm</dt>
+                  <dd className="font-semibold">{booking.nights} đêm</dd>
+                </div>
+              </>
+            ) : null}
             <div>
               <dt className="label">Khách đặt</dt>
               <dd className="font-semibold">{booking.guestName}</dd>
@@ -74,14 +85,61 @@ export function BookingConfirmation({ booking }: { booking: ConfirmationBooking 
             </div>
           </dl>
 
+          {booking.rides.length ? (
+            <ul className="mt-5 space-y-3" data-testid="ride-list" aria-label="Xe đưa đón">
+              {booking.rides.map((ride) => (
+                <li key={ride.id} className="rounded-xl border border-line p-4 text-sm" data-testid="ride-item">
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <p className="font-bold">{ride.vehicleType} · {ride.origin} → {ride.destination}</p>
+                      <p className="mt-0.5 text-xs text-muted">
+                        Đón lúc {formatDateTime(ride.pickupTime)} · {ride.passengers} khách · {ride.luggage} hành lý
+                      </p>
+                    </div>
+                    <span className="shrink-0 font-bold">{vnd(ride.price)}</span>
+                  </div>
+                  <p className="mt-2 text-xs font-semibold text-teal-dark" data-testid="ride-status">
+                    {ride.status === "CANCELLED" ? "Đã hủy" : tripStatusLabel(ride.tripStatus)}
+                  </p>
+                  {ride.driverName ? (
+                    <p className="mt-1 text-xs" data-testid="ride-driver">
+                      Tài xế {ride.driverName} · {ride.driverPhone} · Biển số {ride.plateNumber}
+                    </p>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+          ) : null}
+
           <div className="mt-5 flex items-center justify-between rounded-xl bg-sand p-4">
             <span className="font-bold">Tổng cộng</span>
             <span className="text-xl font-extrabold text-teal-dark">{vnd(booking.total)}</span>
           </div>
 
-          <p className="mt-3 text-xs text-muted">
-            Đây là bản demo. Bạn không bị trừ tiền.
-          </p>
+          {booking.status === "pending_payment" ? (
+            <BookingPayment bookingId={booking.id} expiresAt={booking.expiresAt ?? null} paymentStatus={booking.paymentStatus} />
+          ) : booking.refundAmount > 0 ? (
+            <p className="mt-3 rounded-lg bg-teal/5 px-3 py-2 text-sm font-semibold text-teal-dark" data-testid="refund-note">
+              Đã hoàn {vnd(booking.refundAmount)} về phương thức thanh toán của bạn. Thời gian ghi có tùy ngân hàng.
+            </p>
+          ) : booking.paymentStatus === "SUCCESS" ? (
+            <p className="mt-3 text-xs text-muted">Đã thanh toán trực tuyến.</p>
+          ) : null}
+
+          {booking.status !== "pending_payment" && booking.status !== "expired" ? (
+            <BookingIncidents
+              bookingId={booking.id}
+              rides={booking.rides.map((ride) => ({
+                id: ride.id,
+                tripId: ride.tripId,
+                label: `${ride.vehicleType} · ${ride.origin} → ${ride.destination}`,
+                pickupPassed: ride.pickupPassed,
+                tripStatus: ride.tripStatus,
+              }))}
+              rooms={booking.reportableRooms.map((room) => ({ id: room.id, name: room.name }))}
+              incidents={booking.incidents}
+            />
+          ) : null}
 
           <div className="mt-6 flex flex-wrap gap-3">
             <Link href="/account" className="btn btn-primary">Đặt phòng của tôi</Link>

@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
 import { PGlite } from "@electric-sql/pglite";
 import ts from "typescript";
+import { createLoader } from "./lib/load-ts.mjs";
 
 // Exercise the application functions, not a copy of the SQL. Restrict imports to
 // explicit test doubles; neither pg, Next nor any local environment file is loaded.
@@ -27,9 +28,13 @@ function load(name, imports = {}) {
 const pg = new PGlite();
 try {
   const format = load("format");
-  const { reserveRoom } = load("booking", { "server-only": {}, "./format": format });
+  // Holds are kept outside the database; the in-process store follows the same rules.
+  const { createMemoryHoldStore } = createLoader().load("src/lib/holds/memory.ts");
+  const holdStore = createMemoryHoldStore();
   const { getAvailableHotelPrices, getRoomAvailability, getHotelFull, getHotelSummaries } = load("db", {
     "server-only": {},
+    "./booking-sql": load("booking-sql"),
+    "./holds": { getHoldStore: () => holdStore },
     pg: { Pool: class { query(sql, args) { return pg.query(sql, args); } } },
   });
 
@@ -39,7 +44,8 @@ try {
                             max_guests smallint, tax_rate numeric, refundable boolean);
     create table calendar_days(room_type_id text, date date, available boolean, inventory smallint,
                                unique (room_type_id, date));
-    create table bookings(room_type_id text, check_in date, check_out date, rooms smallint, status text);
+    create table booking_items(room_type_id text, item_type text, status text, check_in date,
+                               check_out date, quantity smallint);
     insert into hotels values
       ('main','live'), ('closed','live'), ('dual','live'), ('paused','paused'), ('draft','draft');
     insert into room_types values
@@ -48,8 +54,10 @@ try {
       ('p','paused',5,2,2,.13,true), ('d','draft',5,2,2,.13,true);
     insert into calendar_days values
       ('c','2027-01-02',false,2), ('cheap','2027-01-02',false,0), ('r','2027-01-04',false,0);
-    insert into bookings values
-      ('r','2027-01-02','2027-01-03',1,'confirmed'), ('r','2027-01-01','2027-01-02',2,'cancelled');
+    insert into booking_items values
+      ('r','ROOM','CONFIRMED','2027-01-02','2027-01-03',1),
+      ('r','ROOM','CANCELLED','2027-01-01','2027-01-02',2),
+      ('r','ROOM','PENDING','2027-01-01','2027-01-04',2);
   `);
 
   const start = "2027-01-01";
@@ -68,13 +76,23 @@ try {
   assert.equal((await getRoomAvailability("closed", start, end)).c, 0, "closure overrides stale inventory");
   assert.equal((await getRoomAvailability("main", start, end)).r, 1);
 
-  const reserve = (hotel, room, qty) =>
-    pg.transaction((tx) => reserveRoom(tx, hotel, room, start, end, qty, 2));
-  assert.equal((await reserve("main", "r", 1)).nights, 3);
-  await assert.rejects(reserve("paused", "p", 1), { code: "room_not_found", status: 404 });
-  await assert.rejects(reserve("draft", "d", 1), { code: "room_not_found", status: 404 });
-  await assert.rejects(reserve("main", "r", 2), { code: "not_available", status: 409 });
-  await assert.rejects(reserve("closed", "c", 1), { code: "not_available", status: 409 });
+  // Rooms another guest is holding while they pay are not available, and a release or
+  // an expiry gives them back. Pending items are protected by the hold, not counted twice.
+  const hold = (bookingId, quantity, checkIn, checkOut) => holdStore.holdAll({
+    bookingId,
+    ttlSeconds: 60,
+    lines: [{
+      holdId: `${bookingId}-line`, roomTypeId: "r", quantity, checkIn, checkOut,
+      capacity: { "2027-01-01": 2, "2027-01-02": 1, "2027-01-03": 2 },
+    }],
+  });
+  assert.equal((await hold("guest-1", 1, "2027-01-02", "2027-01-03")).ok, true);
+  assert.equal((await getRoomAvailability("main", start, end)).r, 0, "a held night counts against stock");
+  assert.equal((await getAvailableHotelPrices(start, end, 1, 2)).has("main"), false);
+  assert.equal((await hold("guest-2", 1, "2027-01-02", "2027-01-03")).ok, false, "nothing left to hold");
+  await holdStore.release("guest-1");
+  assert.equal((await getRoomAvailability("main", start, end)).r, 1, "release returns the room");
+  assert.equal((await getAvailableHotelPrices(start, end, 1, 2)).get("main"), 100);
 
   const sample = { slug: "gone", name: "Demo", destination: { name: "Đà Nẵng", slug: "da-nang" } };
   const catalog = load("data", {
@@ -131,10 +149,6 @@ try {
   await pg.query("update room_types set rooms_left = 1 where id = $1", [roomTypeId]);
   assert.equal(await remaining(), 1, "reopened day inherits a reduced base inventory");
   assert.equal((await getAvailableHotelPrices(start, nextDay, 2, 2)).has("host"), false);
-  await assert.rejects(
-    pg.transaction((tx) => reserveRoom(tx, "host", roomTypeId, start, nextDay, 2, 2)),
-    { code: "not_available", status: 409 },
-  );
   await pg.query("update room_types set rooms_left = 3 where id = $1", [roomTypeId]);
   assert.equal(await remaining(), 3, "an increase is inherited too");
   await pg.query(

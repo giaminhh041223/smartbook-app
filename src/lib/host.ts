@@ -1,4 +1,5 @@
 import "server-only";
+import { ROOM_SUMMARY_JOIN } from "./booking-sql";
 import { dbQuery } from "./db";
 import { addDaysISO, todayISO } from "./format";
 import type { Booking, HostProperty, HostRoom, HotelType } from "./types";
@@ -162,13 +163,14 @@ export async function getHostProperty(userId: string, propertyId: string) {
 
 export async function getHostBookings(userId: string): Promise<Booking[]> {
   const rows = await dbQuery<HostBookingRow>(
-    `select b.id, b.code, h.name as hotel_name, h.slug as hotel_slug, rt.name as room_name,
+    `select b.id, b.code, h.name as hotel_name, h.slug as hotel_slug,
+            coalesce(items.room_name, '') as room_name,
             b.check_in, b.check_out, b.nights, b.guests, b.rooms, b.total, b.status,
-            b.guest_name, b.guest_email, b.guest_phone, b.source, b.created_at,
+            b.guest_name, coalesce(b.guest_email, '') as guest_email, b.guest_phone, b.source, b.created_at,
             b.refund_total, b.refundable, b.cancelled_at
      from bookings b
      join hotels h on h.id = b.hotel_id
-     join room_types rt on rt.id = b.room_type_id
+     ${ROOM_SUMMARY_JOIN}
      join host_properties hp on hp.hotel_id = h.id
      where hp.host_id = $1
      order by b.created_at desc

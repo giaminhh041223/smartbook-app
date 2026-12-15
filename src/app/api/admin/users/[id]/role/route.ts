@@ -66,7 +66,8 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
         }
       }
 
-      await client.query("update users set role = $2 where id = $1", [id, role]);
+      // Leaving the partner role also detaches the account from its transport company.
+      await client.query("update users set role = $2, partner_id = null where id = $1", [id, role]);
       await client.query("delete from sessions where user_id = $1", [id]);
       await client.query(
         `insert into admin_audit_log (actor_id, action, entity_type, entity_id, metadata)

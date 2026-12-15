@@ -51,6 +51,30 @@ export function formatDate(value: string) {
   }).format(date);
 }
 
+/** Date and time in Vietnam, for pickups: "16/01/2027, 08:30". */
+export function formatDateTime(value: string | Date) {
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  return new Intl.DateTimeFormat("vi-VN", {
+    day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit",
+    hour12: false, timeZone: "Asia/Ho_Chi_Minh",
+  }).format(date);
+}
+
+const TRIP_LABELS: Record<string, string> = {
+  REQUESTED: "Đang chờ đối tác nhận chuyến",
+  ASSIGNED: "Đã có tài xế",
+  DECLINED: "Đối tác không nhận được chuyến",
+  NO_RESPONSE: "Đối tác chưa phản hồi",
+  UNASSIGNED: "Đang tìm xe thay thế",
+  COMPLETED: "Đã hoàn thành",
+  CANCELLED: "Đã hủy",
+};
+
+export function tripStatusLabel(status: string | null | undefined) {
+  return status ? (TRIP_LABELS[status] ?? status) : "Chờ thanh toán";
+}
+
 export function formatDateShort(value: string) {
   const date = parseISODate(value);
   if (!date) return "—";
@@ -103,8 +127,12 @@ export function typeLabel(type: HotelType) {
 export function statusLabel(status: string) {
   const labels: Record<string, string> = {
     pending: "Chờ xác nhận",
+    pending_payment: "Chờ thanh toán",
     confirmed: "Đã xác nhận",
+    partially_cancelled: "Hủy một phần",
     cancelled: "Đã hủy",
+    expired: "Hết hạn giữ phòng",
+    unfulfillable: "Không còn phòng",
     completed: "Hoàn tất",
     draft: "Bản nháp",
     in_review: "Chờ duyệt",
@@ -117,8 +145,12 @@ export function statusLabel(status: string) {
 export function statusTone(status: string) {
   const tones: Record<string, string> = {
     pending: "chip-gold",
+    pending_payment: "chip-gold",
     confirmed: "chip-teal",
+    partially_cancelled: "chip-gold",
     cancelled: "chip-coral",
+    expired: "chip",
+    unfulfillable: "chip-coral",
     completed: "chip",
     draft: "chip",
     in_review: "chip-gold",

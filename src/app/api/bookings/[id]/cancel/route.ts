@@ -1,38 +1,13 @@
 import { NextResponse } from "next/server";
-import { withTransaction } from "@/lib/db";
 import { getSessionUser } from "@/lib/auth-server";
-import { BookingError } from "@/lib/booking";
-import { parseISODate, todayISO } from "@/lib/format";
+import { BookingError, cancelBookingItems } from "@/lib/booking";
+import { settleRefunds } from "@/lib/payments/service";
 import { originAllowed } from "@/lib/request";
 import { rateLimit } from "@/lib/rate-limit";
 
 export const runtime = "nodejs";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-type CancelRow = {
-  id: string;
-  code: string;
-  user_id: string;
-  check_in: string;
-  check_out: string;
-  total: number;
-  status: string;
-  refund_total: number;
-  refundable: boolean;
-  guest_email: string;
-  cancelled_at: string | null;
-};
-
-function refundFor(total: number, checkIn: string, refundable: boolean) {
-  if (!refundable) return 0;
-  const date = parseISODate(checkIn);
-  if (!date) return 0;
-  const hours = (date.getTime() - Date.now()) / 3_600_000;
-  if (hours >= 48) return total;
-  if (hours >= 24) return Math.round(total * 0.5);
-  return 0;
-}
 
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   if (!originAllowed(request)) {
@@ -57,76 +32,33 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     return NextResponse.json({ error: "invalid_booking_id" }, { status: 400 });
   }
 
+  // The reason and the items are optional. Without items, every open item is cancelled.
   let reason = "";
+  let itemIds: string[] | undefined;
   try {
     const body = (await request.json()) as Record<string, unknown>;
     reason = typeof body.reason === "string" ? body.reason.trim().slice(0, 500) : "";
+    if (Array.isArray(body.itemIds)) {
+      itemIds = body.itemIds.filter((item): item is string => typeof item === "string");
+      if (itemIds.some((item) => !UUID.test(item))) {
+        return NextResponse.json({ error: "invalid_item_id" }, { status: 400 });
+      }
+    }
   } catch {
-    // Cancellation reason is optional.
+    // No body is a full cancellation.
   }
 
   try {
-    const result = await withTransaction(async (client) => {
-      const rows = await client.query<CancelRow>(
-        `select id, code, user_id, check_in::text as check_in, check_out::text as check_out,
-                total, status, refund_total, refundable, guest_email,
-                cancelled_at::text as cancelled_at
-         from bookings where id = $1 for update`,
-        [id],
-      );
-      const booking = rows.rows[0];
-      if (!booking) throw new BookingError("booking_not_found", 404);
-      if (booking.user_id !== user.id && user.role !== "admin") {
-        throw new BookingError("forbidden", 403);
-      }
-      if (booking.status === "cancelled") {
-        throw new BookingError("already_cancelled", 409);
-      }
-      if (booking.status !== "pending" && booking.status !== "confirmed") {
-        throw new BookingError("not_cancellable", 409);
-      }
-      if (booking.check_in <= todayISO()) {
-        throw new BookingError("cannot_cancel_after_checkin", 409);
-      }
-
-      const refundTotal = refundFor(booking.total, booking.check_in, booking.refundable);
-      const updated = await client.query<CancelRow>(
-        `update bookings
-         set status = 'cancelled', cancelled_at = now(), cancelled_by = $2,
-             cancellation_reason = $3, refund_total = $4
-         where id = $1
-         returning id, code, user_id, check_in::text as check_in, check_out::text as check_out,
-                   total, status, refund_total, refundable, guest_email,
-                   cancelled_at::text as cancelled_at`,
-        [id, user.id, reason || null, refundTotal],
-      );
-
-      await client.query(
-        `insert into booking_events (booking_id, event_type, actor_id, metadata)
-         values ($1, 'cancelled', $2, $3::jsonb)`,
-        [id, user.id, JSON.stringify({ refundTotal, reason: reason || null })],
-      );
-      await client.query(
-        `insert into notification_outbox (booking_id, user_id, template, recipient, payload)
-         values ($1, $2, 'booking_cancelled', $3, $4::jsonb)`,
-        [
-          id,
-          user.id,
-          booking.guest_email,
-          JSON.stringify({ code: booking.code, refundTotal, reason: reason || null }),
-        ],
-      );
-
-      if (user.role === "admin") {
-        await client.query(
-          `insert into admin_audit_log (actor_id, action, entity_type, entity_id, metadata)
-           values ($1, 'booking_cancelled_by_admin', 'booking', $2, $3::jsonb)`,
-          [user.id, id, JSON.stringify({ code: booking.code, refundTotal, reason: reason || null })],
-        );
-      }
-
-      return updated.rows[0];
+    const result = await cancelBookingItems({
+      bookingId: id,
+      user: { id: user.id, role: user.role },
+      reason: reason || null,
+      itemIds,
     });
+
+    // The refund is recorded with the cancellation; sending it to the gateway can fail
+    // and is retried in the background, so it never blocks the response.
+    await settleRefunds(result.refundIds);
 
     return NextResponse.json({
       booking: {

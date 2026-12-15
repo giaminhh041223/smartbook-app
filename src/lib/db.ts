@@ -1,5 +1,7 @@
 import "server-only";
 import { Pool, type PoolClient, type QueryResultRow } from "pg";
+import { ROOM_SUMMARY_JOIN } from "./booking-sql";
+import { getHoldStore } from "./holds";
 import type { Booking, Hotel, HotelImage, HotelPolicies, RatePlan, Review, RoomType } from "./types";
 
 const connectionString = process.env.DATABASE_URL;
@@ -343,6 +345,26 @@ export async function getHotelFull(slug: string): Promise<Hotel | null> {
   };
 }
 
+/**
+ * Rooms that other guests hold while they pay, as JSON for the availability queries.
+ * A hold store outage must not take the search pages down; the booking itself still
+ * checks holds strictly.
+ */
+export async function heldRoomsJson(checkIn: string, checkOut: string) {
+  try {
+    const held = await getHoldStore().heldCounts(checkIn, checkOut);
+    return JSON.stringify(
+      [...held].map(([key, quantity]) => {
+        const [roomTypeId, date] = key.split("|");
+        return { r: roomTypeId, d: date, q: quantity };
+      }),
+    );
+  } catch (error) {
+    console.error("[availability] holds unavailable:", error);
+    return "[]";
+  }
+}
+
 export async function getAvailableHotelPrices(
   checkIn: string,
   checkOut: string,
@@ -371,18 +393,26 @@ export async function getAvailableHotelPrices(
          )
          - coalesce(
            (
-             select sum(b.rooms)::int
-             from bookings b
-             where b.room_type_id = rt.id
-               and b.status in ('pending','confirmed')
-               and b.check_in <= d::date and b.check_out > d::date
+             select sum(i.quantity)::int
+             from booking_items i
+             where i.room_type_id = rt.id
+               and i.item_type = 'ROOM' and i.status = 'CONFIRMED'
+               and i.check_in <= d::date and i.check_out > d::date
+           ),
+           0
+         )
+         - coalesce(
+           (
+             select sum((e->>'q')::int)::int
+             from jsonb_array_elements($5::jsonb) e
+             where e->>'r' = rt.id::text and e->>'d' = d::date::text
            ),
            0
          )
        ) < $3
      )
      group by rt.hotel_id`,
-    [checkIn, checkOut, rooms, guests],
+    [checkIn, checkOut, rooms, guests, await heldRoomsJson(checkIn, checkOut)],
   );
 
   return new Map(rows.map((row) => [row.hotel_id, row.price]));
@@ -408,15 +438,20 @@ export async function getRoomAvailability(hotelId: string, checkIn: string, chec
        limit 1
      ) cd on true
      left join lateral (
-       select coalesce(sum(b.rooms), 0)::int as booked
-       from bookings b
-       where b.room_type_id = rt.id
-         and b.status in ('pending','confirmed')
-         and b.check_in <= d::date and b.check_out > d::date
+       select coalesce(sum(i.quantity), 0)::int
+              + coalesce((
+                  select sum((e->>'q')::int)::int
+                  from jsonb_array_elements($4::jsonb) e
+                  where e->>'r' = rt.id::text and e->>'d' = d::date::text
+                ), 0) as booked
+       from booking_items i
+       where i.room_type_id = rt.id
+         and i.item_type = 'ROOM' and i.status = 'CONFIRMED'
+         and i.check_in <= d::date and i.check_out > d::date
      ) bk on true
      where rt.hotel_id = $1
      group by rt.id`,
-    [hotelId, checkIn, checkOut],
+    [hotelId, checkIn, checkOut, await heldRoomsJson(checkIn, checkOut)],
   );
 
   return Object.fromEntries(rows.map((row) => [row.room_type_id, row.remaining]));
@@ -463,20 +498,21 @@ type BookingRow = {
   refund_total: number;
   cancelled_at: string | Date | null;
   refundable: boolean;
+  expires_at: string | Date | null;
   review_id: string | null;
   review_score: string | null;
 };
 
 export async function getBookingsForUser(userId: string): Promise<Booking[]> {
   const rows = await dbQuery<BookingRow>(
-    `select b.id, b.code, h.name as hotel_name, h.slug as hotel_slug, r.name as room_name,
+    `select b.id, b.code, h.name as hotel_name, h.slug as hotel_slug, coalesce(items.room_name, '') as room_name,
             b.check_in, b.check_out, b.nights, b.guests, b.rooms, b.total, b.status,
-            b.guest_name, b.guest_email, b.guest_phone, b.source, b.created_at,
-            b.refund_total, b.cancelled_at, b.refundable,
+            b.guest_name, coalesce(b.guest_email, '') as guest_email, b.guest_phone, b.source, b.created_at,
+            b.refund_total, b.cancelled_at, b.refundable, b.expires_at,
             rv.id as review_id, rv.score as review_score
      from bookings b
      join hotels h on h.id = b.hotel_id
-     join room_types r on r.id = b.room_type_id
+     ${ROOM_SUMMARY_JOIN}
      left join reviews rv on rv.booking_id = b.id
      where b.user_id = $1
      order by b.created_at desc
@@ -505,6 +541,11 @@ export async function getBookingsForUser(userId: string): Promise<Booking[]> {
       row.created_at instanceof Date ? row.created_at.toISOString() : String(row.created_at),
     refundTotal: row.refund_total,
     refundable: row.refundable,
+    expiresAt: row.expires_at
+      ? row.expires_at instanceof Date
+        ? row.expires_at.toISOString()
+        : String(row.expires_at)
+      : null,
     reviewId: row.review_id,
     reviewScore: row.review_score === null ? null : Number(row.review_score),
     cancelledAt: row.cancelled_at

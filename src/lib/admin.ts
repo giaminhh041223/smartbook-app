@@ -1,4 +1,5 @@
 import "server-only";
+import { ROOM_SUMMARY_JOIN } from "./booking-sql";
 import { dbQuery } from "./db";
 import { getAdminHostSubmissions, type AdminHostSubmission } from "./host";
 import type { Booking, HotelType } from "./types";
@@ -44,13 +45,14 @@ function dateTimeValue(value: string | Date | null) {
 
 export async function getAdminBookings(): Promise<AdminBooking[]> {
   const rows = await dbQuery<AdminBookingRow>(
-    `select b.id, b.code, h.name as hotel_name, h.slug as hotel_slug, rt.name as room_name,
+    `select b.id, b.code, h.name as hotel_name, h.slug as hotel_slug,
+            coalesce(items.room_name, '') as room_name,
             b.check_in, b.check_out, b.nights, b.guests, b.rooms, b.total, b.status,
-            b.guest_name, b.guest_email, b.guest_phone, b.source, b.created_at,
+            b.guest_name, coalesce(b.guest_email, '') as guest_email, b.guest_phone, b.source, b.created_at,
             b.refund_total, b.refundable, b.cancelled_at, b.user_id, u.email as user_email
      from bookings b
      join hotels h on h.id = b.hotel_id
-     join room_types rt on rt.id = b.room_type_id
+     ${ROOM_SUMMARY_JOIN}
      left join users u on u.id = b.user_id
      order by b.created_at desc
      limit 500`,
@@ -86,7 +88,7 @@ export type AdminUser = {
   id: string;
   email: string;
   fullName: string;
-  role: "customer" | "host" | "admin";
+  role: "customer" | "host" | "admin" | "partner";
   createdAt: string;
   bookings: number;
   spend: number;
@@ -256,7 +258,7 @@ export async function getAdminDashboardData(): Promise<AdminDashboardData> {
       `select
          (select count(*) from hotels where status = 'live')::int as hotels_live,
          (select count(*) from hotels)::int as hotels_total,
-         (select count(*) from bookings)::int as bookings,
+         (select count(*) from bookings where status not in ('pending_payment','expired','unfulfillable'))::int as bookings,
          (select count(*) from users)::int as users,
          (select count(*) from reviews)::int as reviews,
          (select count(*) from host_properties where status = 'in_review')::int as pending_submissions,
@@ -265,7 +267,7 @@ export async function getAdminDashboardData(): Promise<AdminDashboardData> {
     ),
     dbQuery<{ month: string; bookings: number; revenue: number }>(
       `select to_char(m, 'YYYY-MM') as month,
-              count(b.id)::int as bookings,
+              (count(b.id) filter (where b.status not in ('pending_payment','expired','unfulfillable')))::int as bookings,
               coalesce(sum(b.total) filter (where b.status in ('confirmed','completed')), 0)::bigint as revenue
        from generate_series(
          date_trunc('month', now()) - interval '11 months',

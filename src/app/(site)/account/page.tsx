@@ -4,7 +4,9 @@ import { getBookingsForUser } from "@/lib/db";
 import { formatDate, statusLabel, statusTone, todayISO, vnd } from "@/lib/format";
 import { Icon, type IconName } from "@/components/icons";
 import { CancelBookingButton } from "@/components/cancel-booking-button";
+import { GuestProfileForm } from "@/components/guest-profile-form";
 import { ReviewForm } from "@/components/review-form";
+import { getGuestProfile } from "@/lib/guest-profile";
 
 export const metadata = { title: "Tài khoản của tôi" };
 
@@ -12,14 +14,17 @@ const ROLE_LABEL = {
   customer: "Khách",
   host: "Chủ chỗ nghỉ",
   admin: "Quản trị viên",
+  partner: "Đối tác vận chuyển",
 } as const;
 
 export default async function AccountPage() {
   const user = await requireUser("/account");
-  const bookings = await getBookingsForUser(user.id);
+  const [bookings, profile] = await Promise.all([getBookingsForUser(user.id), getGuestProfile(user.id).catch(() => null)]);
   const today = todayISO();
   const upcoming = bookings.filter(
-    (booking) => booking.checkIn >= today && booking.status !== "cancelled",
+    (booking) =>
+      booking.checkIn >= today &&
+      !["cancelled", "expired", "unfulfillable"].includes(booking.status),
   );
   const spent = bookings
     .filter((booking) => booking.status === "confirmed" || booking.status === "completed")
@@ -80,6 +85,12 @@ export default async function AccountPage() {
           </div>
         ))}
       </div>
+
+      <section className="mt-8" aria-label="Thông tin khách đã lưu">
+        <h2 className="font-display text-2xl font-extrabold">Thông tin khách đã lưu</h2>
+        <p className="mt-1 text-sm text-muted">Chỉ được lưu khi bạn đồng ý, và được dùng để điền sẵn khi đặt phòng.</p>
+        <GuestProfileForm profile={profile} fallbackName={user.fullName} fallbackEmail={user.email} />
+      </section>
 
       <section className="mt-8">
         <div className="flex items-end justify-between gap-3">
@@ -146,14 +157,36 @@ export default async function AccountPage() {
                   </div>
                 </dl>
 
-                {booking.status === "cancelled" ? (
+                {booking.status === "pending_payment" ? (
+                  <p className="mt-3 text-xs text-muted">
+                    Đang giữ phòng cho bạn.{" "}
+                    <Link
+                      href={`/booking/confirmation?code=${encodeURIComponent(booking.code)}`}
+                      className="font-semibold text-teal-dark hover:underline"
+                    >
+                      Hoàn tất đặt phòng
+                    </Link>
+                  </p>
+                ) : null}
+
+                {booking.status === "expired" || booking.status === "unfulfillable" ? (
+                  <p className="mt-3 text-xs text-muted">
+                    {booking.status === "expired"
+                      ? "Phòng đã được trả lại do hết thời gian giữ chỗ."
+                      : "Rất tiếc, phòng không còn trống nên đặt phòng này không thực hiện được."}
+                  </p>
+                ) : null}
+
+                {booking.status === "cancelled" || booking.status === "partially_cancelled" ? (
                   <p className="mt-3 text-xs text-muted">
                     Đã hủy{booking.cancelledAt ? ` lúc ${new Date(booking.cancelledAt).toLocaleString("vi-VN")}` : ""}.
                     {booking.refundTotal ? ` Hoàn dự kiến: ${vnd(booking.refundTotal)}.` : ""}
                   </p>
                 ) : null}
 
-                {booking.checkIn >= today && (booking.status === "confirmed" || booking.status === "pending") ? (
+                {booking.checkIn >= today && (booking.status === "confirmed" ||
+                  booking.status === "partially_cancelled" ||
+                  booking.status === "pending_payment") ? (
                   <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3">
                     <p className="text-[11px] text-muted">
                       {booking.refundable === false

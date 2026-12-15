@@ -1,7 +1,7 @@
 export const SESSION_COOKIE = "smartbook_session";
 export const SESSION_TTL_SECONDS = 60 * 60 * 24 * 7;
 
-export type AppRole = "customer" | "host" | "admin";
+export type AppRole = "customer" | "host" | "admin" | "partner";
 
 export type SessionUser = {
   id: string;
@@ -13,6 +13,7 @@ export type SessionUser = {
 export function roleHome(role: AppRole) {
   if (role === "admin") return "/admin";
   if (role === "host") return "/host";
+  if (role === "partner") return "/partner";
   return "/account";
 }
 

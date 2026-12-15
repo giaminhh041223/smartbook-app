@@ -81,9 +81,9 @@ try {
      join hotels h on h.id = rt.hotel_id
      where rt.rooms_left = 1 and h.status = 'live'
        and not exists (
-         select 1 from bookings b
-         where b.room_type_id = rt.id and b.status in ('pending','confirmed')
-           and b.check_in < $2::date and b.check_out > $1::date
+         select 1 from booking_items i
+         where i.room_type_id = rt.id and i.status in ('PENDING','CONFIRMED')
+           and i.check_in < $2::date and i.check_out > $1::date
        )
        and not exists (
          select 1 from calendar_days cd
@@ -104,8 +104,11 @@ try {
   });
   assert.equal(first.response.status, 201, JSON.stringify(first.data));
   assert.equal(first.data.booking.rooms, 1);
+  assert.equal(first.data.booking.status, "pending_payment", "rooms are held until confirmed");
+  assert.ok(first.data.booking.expiresAt, "hold deadline is returned");
+  assert.equal(first.data.booking.items.length, 1);
   bookingId = first.data.booking.id;
-  console.log("PASS  first booking created (201)");
+  console.log("PASS  first booking created and rooms held (201)");
 
   const retry = await api("/api/bookings", {
     method: "POST",
@@ -127,6 +130,33 @@ try {
   assert.equal(second.data.availableRooms, 0);
   console.log(`PASS  overbook blocked for ${second.data.date} (409)`);
 
+  // UC-03: open the payment page, then the "bank" reports the result by itself.
+  const pay = await api(`/api/bookings/${bookingId}/pay`, { method: "POST", body: "{}" });
+  assert.equal(pay.response.status, 200, JSON.stringify(pay.data));
+  assert.equal(pay.data.payment.amount, first.data.booking.total, "locked price");
+  const gatewayParams = Object.fromEntries(new URL(pay.data.payment.paymentUrl).searchParams);
+  const bank = (extra = {}) => api("/api/payments/mock/complete", {
+    method: "POST",
+    body: JSON.stringify({ ...gatewayParams, result: "success", ...extra }),
+  });
+  const forged = await bank({ token: "0".repeat(64) });
+  assert.equal(forged.response.status, 400, "an unsigned notification is refused");
+  const tampered = await bank({ amount: "1" });
+  assert.equal(tampered.response.status, 400);
+  const stillHeld = await db.query("select status from bookings where id = $1", [bookingId]);
+  assert.equal(stillHeld.rows[0].status, "pending_payment", "the browser alone confirms nothing");
+  const confirm = await bank({ providerTxnId: `INT-${run}` });
+  assert.equal(confirm.response.status, 200, JSON.stringify(confirm.data));
+  assert.equal(confirm.data.result.status, "processed");
+  assert.equal(confirm.data.result.outcome, "confirmed");
+  const confirmAgain = await bank({ providerTxnId: `INT-${run}` });
+  assert.equal(confirmAgain.data.result.status, "duplicate", "a repeated callback is harmless");
+  const confirmed = await db.query("select status from bookings where id = $1", [bookingId]);
+  assert.equal(confirmed.rows[0].status, "confirmed");
+  const payRow = await db.query("select status, settlement, amount from payments where booking_id = $1", [bookingId]);
+  assert.deepEqual(payRow.rows.map((row) => [row.status, row.settlement]), [["SUCCESS", "applied"]]);
+  console.log("PASS  payment callback confirms the booking, forged and repeated callbacks are harmless");
+
   const cancel = await api(`/api/bookings/${bookingId}/cancel`, {
     method: "POST",
     body: JSON.stringify({ reason: "integrity test" }),
@@ -134,7 +164,9 @@ try {
   assert.equal(cancel.response.status, 200, JSON.stringify(cancel.data));
   assert.equal(cancel.data.booking.status, "cancelled");
   assert.equal(cancel.data.booking.refundTotal, first.data.booking.total);
-  console.log("PASS  cancellation frees booking (100% simulated refund)");
+  const refundRow = await db.query("select amount, status, kind from refunds where booking_id = $1", [bookingId]);
+  assert.deepEqual(refundRow.rows.map((row) => [row.kind, row.amount, row.status]), [["cancellation", first.data.booking.total, "SUCCESS"]]);
+  console.log("PASS  cancellation frees booking and refunds 100% to the payment");
 
   const reCancel = await api(`/api/bookings/${bookingId}/cancel`, {
     method: "POST",
@@ -161,11 +193,22 @@ try {
   raceBookingId = raceA.response.status === 201 ? raceA.data.booking.id : raceB.data.booking.id;
   console.log("PASS  concurrent requests produce exactly one booking");
 
+  // The winner still only holds the room; giving the booking up must free it at once.
   const raceCancel = await api(`/api/bookings/${raceBookingId}/cancel`, {
     method: "POST",
     body: JSON.stringify({ reason: "integrity cleanup" }),
   });
   assert.equal(raceCancel.response.status, 200);
+  assert.equal(raceCancel.data.booking.refundTotal, 0, "nothing was paid for a pending booking");
+  const reuse = await api("/api/bookings", {
+    method: "POST",
+    headers: { "Idempotency-Key": keys.second },
+    body: JSON.stringify(payload(room)),
+  });
+  assert.equal(reuse.response.status, 201, "released room can be held again");
+  const reuseCancel = await api(`/api/bookings/${reuse.data.booking.id}/cancel`, { method: "POST", body: "{}" });
+  assert.equal(reuseCancel.response.status, 200);
+  console.log("PASS  cancelling a pending booking releases its hold");
 
   const events = await db.query(
     `select event_type from booking_events where booking_id = any($1::uuid[]) order by created_at`,
@@ -174,6 +217,7 @@ try {
   const types = events.rows.map((row) => row.event_type);
   assert.ok(types.includes("created"));
   assert.ok(types.includes("cancelled"));
+  assert.ok(types.includes("payment_success") && types.includes("refund_success"));
   console.log("PASS  booking event log records create/cancel");
 
   const notifications = await db.query(
@@ -183,6 +227,7 @@ try {
   const templates = new Set(notifications.rows.map((row) => row.template));
   assert.ok(templates.has("booking_confirmed"));
   assert.ok(templates.has("booking_cancelled"));
+  assert.ok(templates.has("refund_issued"));
   console.log("PASS  email outbox queues confirmation and cancellation");
 
   console.log("\nBooking integrity suite passed.");
@@ -192,6 +237,14 @@ try {
 } finally {
   if (db) {
     try {
+      await db.query(
+        `delete from refunds where booking_id in (select id from bookings where idempotency_key = any($1::text[]))`,
+        [createdKeys],
+      );
+      await db.query(
+        `delete from payments where booking_id in (select id from bookings where idempotency_key = any($1::text[]))`,
+        [createdKeys],
+      );
       await db.query(
         `delete from bookings where idempotency_key = any($1::text[])`,
         [createdKeys],

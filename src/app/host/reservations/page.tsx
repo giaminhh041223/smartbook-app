@@ -1,3 +1,4 @@
+import { HostRoomUnavailableButton } from "@/components/host-room-unavailable-button";
 import { requireUser } from "@/lib/auth-server";
 import { getHostBookings } from "@/lib/host";
 import { formatDate, statusLabel, statusTone, vnd } from "@/lib/format";
@@ -42,7 +43,9 @@ export default async function HostReservationsPage({ searchParams }: { searchPar
         <select name="status" defaultValue={status} className="input max-w-44" aria-label="Lọc theo trạng thái">
           <option value="all">Tất cả trạng thái</option>
           <option value="confirmed">Đã xác nhận</option>
-          <option value="pending">Chờ xác nhận</option>
+          <option value="pending_payment">Chờ thanh toán</option>
+          <option value="partially_cancelled">Hủy một phần</option>
+          <option value="expired">Hết hạn giữ phòng</option>
           <option value="cancelled">Đã hủy</option>
           <option value="completed">Hoàn tất</option>
         </select>
@@ -56,7 +59,7 @@ export default async function HostReservationsPage({ searchParams }: { searchPar
         role="region"
         aria-label="Danh sách đặt phòng"
       >
-        <table className="w-full min-w-[860px] text-left text-sm">
+        <table className="w-full min-w-[940px] text-left text-sm">
           <thead className="bg-sand text-xs uppercase tracking-wider text-muted">
             <tr>
               <th className="px-4 py-3">Mã</th>
@@ -65,6 +68,7 @@ export default async function HostReservationsPage({ searchParams }: { searchPar
               <th className="px-4 py-3">Ngày</th>
               <th className="px-4 py-3">Tổng</th>
               <th className="px-4 py-3">Trạng thái</th>
+              <th className="px-4 py-3">Sự cố</th>
             </tr>
           </thead>
           <tbody>
@@ -85,6 +89,11 @@ export default async function HostReservationsPage({ searchParams }: { searchPar
                 <td className="px-4 py-3 font-semibold">{vnd(booking.total)}</td>
                 <td className="px-4 py-3">
                   <span className={`chip ${statusTone(booking.status)}`}>{statusLabel(booking.status)}</span>
+                </td>
+                <td className="px-4 py-3">
+                  {booking.status === "confirmed" || booking.status === "partially_cancelled" ? (
+                    <HostRoomUnavailableButton bookingId={booking.id} />
+                  ) : null}
                 </td>
               </tr>
             ))}

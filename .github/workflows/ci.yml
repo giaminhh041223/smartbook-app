@@ -9,6 +9,15 @@ jobs:
   verify:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    services:
+      redis:
+        image: redis:7
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 3s --health-retries 10
+    env:
+      REDIS_URL: redis://localhost:6379
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -22,6 +31,15 @@ jobs:
       - run: node scripts/test-room-quantity.mjs
       - run: node scripts/test-booking-confirmation.mjs
       - run: node scripts/test-demo-flow.mjs
+      - run: node scripts/test-holds.mjs
+      - run: node scripts/test-booking-items.mjs
+      - run: node scripts/test-payments.mjs
+      - run: node scripts/test-transfers.mjs
+      - run: node scripts/test-incidents.mjs
+      - run: node scripts/test-frontdesk.mjs
+      - run: node scripts/test-finance.mjs
+      - run: node scripts/test-notifications.mjs
+      - run: node scripts/test-requirements.mjs
       - run: npm run build
         env:
           NEXT_PUBLIC_SITE_URL: https://smartbook.example

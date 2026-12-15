@@ -39,17 +39,23 @@ try {
     create table sessions(user_id text, token_hash text, expires_at timestamptz);
     create table hotels(id text primary key, name text, status text);
     create table room_types(id text primary key, name text);
-    create table bookings(code text unique, user_id text, hotel_id text, room_type_id text,
+    create table bookings(id text primary key, code text unique, user_id text, hotel_id text,
       check_in date, check_out date, nights int, guests int, rooms int, total int,
-      status text, guest_name text, guest_email text, guest_phone text);
+      status text, guest_name text, guest_email text, guest_phone text, expires_at timestamptz);
+    create table booking_items(id text primary key, booking_id text, item_type text,
+      room_type_id text, quantity int, status text default 'CONFIRMED', check_in date, check_out date,
+      created_at timestamptz default now());
+    create table payments(booking_id text, status text, created_at timestamptz default now());
+    create table refunds(booking_id text, amount int, status text);
     insert into users values
       ('owner','owner@example.test','Owner','customer'),
       ('other','guest@example.test','Other','customer');
     insert into hotels values ('h','Seaside','paused');
     insert into room_types values ('r','Double');
     insert into bookings values
-      ('SB-DEMO-0002','owner','h','r','2027-04-01','2027-04-03',2,3,2,4400000,
-       'confirmed','Demo Guest','guest@example.test','private-phone');
+      ('b1','SB-DEMO-0002','owner','h','2027-04-01','2027-04-03',2,3,2,4400000,
+       'confirmed','Demo Guest','guest@example.test','private-phone', null);
+    insert into booking_items values ('i1','b1','ROOM','r',2, now());
   `);
   for (const [token, user, expires] of [
     ["first", "owner", "1 day"], ["second", "owner", "1 day"],
@@ -75,11 +81,17 @@ try {
   });
   const lookup = load("lib/booking-confirmation.ts", {
     "server-only": {}, "./auth-server": auth, "./db": db,
+    "./booking-sql": load("lib/booking-sql.ts"),
+    "./transport/trips": { loadBookedRides: async () => [] },
+    "./format": load("lib/format.ts"),
+    "./guarantee/queries": { loadBookingIncidents: async () => [] },
   });
   const icons = load("components/icons.tsx");
   const view = load("components/booking-confirmation.tsx", {
     "next/link": { default: "a" },
     "@/lib/format": load("lib/format.ts"),
+    "./booking-payment": { BookingPayment: () => null },
+    "./booking-incidents": { BookingIncidents: () => null },
     "./booking-steps": load("components/booking-steps.tsx", { "./icons": icons }),
     "./icons": icons,
   });
@@ -98,7 +110,8 @@ try {
   session = "first";
   const receipt = await lookup.getBookingConfirmation(code);
   assert.deepEqual({ ...receipt }, {
-    code, hotelName: "Seaside", roomName: "Double", checkIn: "2027-04-01",
+    id: "b1", expiresAt: null, paymentStatus: null, refundAmount: 0, rides: [], reportableRooms: [], incidents: [],
+    code, hotelName: "Seaside", roomName: "Double × 2", checkIn: "2027-04-01",
     checkOut: "2027-04-03", nights: 2, guests: 3, rooms: 2, total: 4400000,
     status: "confirmed", guestName: "Demo Guest", guestEmail: "guest@example.test",
   });
@@ -119,8 +132,11 @@ try {
   assert.equal(await render([code, code]), missing);
   assert.equal(await render("SB-MISSING"), missing, "do not return a different booking by this user");
   for (const [status, heading] of [
-    ["pending", "Đặt phòng đang chờ xác nhận"],
+    ["pending_payment", "Hoàn tất đặt phòng"],
+    ["partially_cancelled", "Đặt phòng đã hủy một phần"],
     ["cancelled", "Đặt phòng đã hủy"],
+    ["expired", "Đã hết thời gian giữ phòng"],
+    ["unfulfillable", "Không còn phòng cho đặt phòng này"],
     ["completed", "Kỳ nghỉ đã hoàn tất"],
   ]) {
     await pg.query("update bookings set status = $1 where code = $2", [status, code]);

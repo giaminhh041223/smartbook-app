@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { SESSION_COOKIE } from "@/lib/auth-shared";
 
-const PROTECTED = ["/host", "/admin", "/account"];
+const PROTECTED = ["/host", "/admin", "/partner", "/account"];
 const REQUEST_ID = /^[A-Za-z0-9-]{8,64}$/;
 
 function isProtected(pathname: string) {

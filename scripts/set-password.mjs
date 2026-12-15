@@ -24,8 +24,8 @@ if (password.length < 10) {
   console.error("AUTH_PASSWORD phải dài ít nhất 10 ký tự.");
   process.exit(1);
 }
-if (!["customer", "host", "admin"].includes(role)) {
-  console.error("AUTH_ROLE phải là customer, host hoặc admin.");
+if (!["customer", "host", "admin", "partner"].includes(role)) {
+  console.error("AUTH_ROLE phải là customer, host, admin hoặc partner.");
   process.exit(1);
 }
 
@@ -78,6 +78,16 @@ try {
     );
     userId = inserted.rows[0].id;
     finalRole = inserted.rows[0].role;
+  }
+
+  if (finalRole === "partner") {
+    // A partner account belongs to a transport company: AUTH_PARTNER_ID, or the demo company.
+    const partner = await client.query(
+      "select id from partners where id::text = $1 or licence_no = 'DEMO-LICENCE-001' order by (id::text = $1) desc limit 1",
+      [process.env.AUTH_PARTNER_ID ?? ""],
+    );
+    if (!partner.rows[0]) throw new Error("Không tìm thấy đối tác vận chuyển để gán (đặt AUTH_PARTNER_ID).");
+    await client.query("update users set partner_id = $2 where id = $1", [userId, partner.rows[0].id]);
   }
 
   await client.query("delete from sessions where user_id = $1", [userId]);

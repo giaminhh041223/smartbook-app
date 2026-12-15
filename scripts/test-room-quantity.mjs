@@ -58,6 +58,11 @@ imports["@/lib/search"] = load("lib/search.ts");
 imports["@/lib/room-selection"] = load("lib/room-selection.ts");
 imports["@/components/hotel-card"] = load("components/hotel-card.tsx");
 imports["@/components/room-table"] = load("components/room-table.tsx");
+imports["./transfer-picker"] = { TransferPicker: () => null };
+imports["@/components/alternatives-panel"] = { AlternativesPanel: () => null, dateLabel: () => "", priceNote: () => "" };
+imports["@/lib/alternatives"] = { nightlyAround: async () => ({}) };
+imports["@/lib/alternatives-plan"] = { suggestDates: () => [], suggestRooms: () => [] };
+imports["@/lib/guest-profile"] = { getGuestProfile: async () => null };
 imports["@/components/booking-form"] = load("components/booking-form.tsx");
 
 const hotel = {
@@ -111,11 +116,11 @@ function paramsFrom(markup, prefix) {
 const detailParams = paramsFrom(await render(Search, search), "/hotel/demo?");
 assert.deepEqual(detailParams, search);
 const detail = await render(Detail, detailParams);
-assert.match(detail, /<option[^>]*selected[^>]*>2 phòng<\/option>/);
+assert.match(detail, /<option[^>]*selected[^>]*>2<\/option>/, "the room table starts with the search quantity");
 assert.match(detail, /2 đêm · 2 phòng · 3 khách/);
 assert.ok(detail.includes(format.vnd(452000)), "two nights, two rooms, 13% tax");
 const order = paramsFrom(detail, "/booking/demo?");
-assert.deepEqual(order, { ...search, room: "twin", qty: "2" }, "cheapest eligible room only");
+assert.deepEqual(order, { ...search, sel: "twin:2" }, "cheapest eligible room only");
 
 const form = await render(Checkout, order);
 assert.match(form, /2 đêm · 2 phòng · 3 khách/);
@@ -124,18 +129,40 @@ assert.ok(nextPath.startsWith("/booking/demo?"));
 const afterLogin = Object.fromEntries(new URL(nextPath, "https://example.test").searchParams);
 assert.deepEqual(afterLogin, order);
 assert.match(await render(Checkout, { ...order, rooms: undefined }), /2 phòng · 3 khách/);
-assert.match(await render(Checkout, { ...order, qty: undefined }), /2 phòng · 3 khách/);
-assert.doesNotMatch(await render(Checkout, { ...order, room: "small" }), /booking-submit/);
+
+// Links made before rooms could be combined carry one room and a quantity.
+const legacy = await render(Checkout, { ...search, room: "twin", qty: "2" });
+assert.match(legacy, /2 đêm · 2 phòng · 3 khách/);
+assert.match(legacy, /booking-submit/);
+
+// Different room types in one booking: totals add up and every room is checked.
+const mixed = await render(Checkout, { ...search, adults: "4", children: "1", rooms: "3", sel: "twin:1,suite:2" });
+assert.match(mixed, /3 phòng · 5 khách/);
+assert.ok(mixed.includes(format.vnd(Math.round((100000 * 2 + 200000 * 2 * 2) * 1.13))), "two room types priced together");
+assert.match(mixed, /booking-submit/);
+assert.match(mixed, /Twin/);
+assert.match(mixed, /Suite/);
+assert.doesNotMatch(
+  await render(Checkout, { ...search, rooms: "6", sel: "twin:1,suite:5" }),
+  /booking-submit/,
+  "no more than five rooms in one booking",
+);
+assert.doesNotMatch(
+  await render(Checkout, { ...search, rooms: "3", sel: "twin:1,one:2" }),
+  /booking-submit/,
+  "only one room of the first type is left, so the mixed booking is refused",
+);
+
+assert.doesNotMatch(await render(Checkout, { ...order, sel: "small:2" }), /booking-submit/);
 assert.doesNotMatch(await render(Detail, { ...search, adults: "8" }), /room-book/);
-assert.doesNotMatch(await render(Checkout, { ...order, room: "suite", adults: "8", qty: "4" }), /booking-submit/);
+assert.doesNotMatch(await render(Checkout, { ...order, sel: "suite:4", adults: "8" }), /booking-submit/);
 
 stock = { ...stock, twin: 1 };
 const changed = await render(Checkout, afterLogin);
 assert.doesNotMatch(changed, /booking-submit/, "do not silently lower the quantity or switch rooms");
 assert.deepEqual(paramsFrom(changed, "/hotel/demo?"), search);
-assert.equal(paramsFrom(await render(Detail, search), "/booking/demo?").room, "suite");
+assert.equal(paramsFrom(await render(Detail, search), "/booking/demo?").sel, "suite:2");
 stock = { one: 1, small: 3, twin: 1 }; // missing room type is unavailable
 const shortage = await render(Detail, search);
 assert.doesNotMatch(shortage, /room-book/);
-assert.match(shortage, /<option[^>]*selected[^>]*>2 phòng<\/option>/);
 console.log("PASS  search → detail → checkout: quantity, guests, pricing, login return URL and inventory changes");

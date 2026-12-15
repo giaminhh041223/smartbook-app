@@ -11,6 +11,7 @@ const ROLE_LABEL = {
   customer: "Khách",
   host: "Host",
   admin: "Admin",
+  partner: "Đối tác xe",
 } as const;
 
 export default async function AdminUsersPage({ searchParams }: { searchParams: SearchParams }) {

@@ -17,6 +17,12 @@ if (!process.env.SMOKE_EMAIL || !process.env.SMOKE_PASSWORD) {
 const suites = [
   "scripts/smoke.mjs",
   "scripts/test-booking-integrity.mjs",
+  "scripts/test-booking-ui.mjs",
+  "scripts/test-transfer-flow.mjs",
+  "scripts/test-guarantee-flow.mjs",
+  "scripts/test-finance-flow.mjs",
+  "scripts/test-notifications-flow.mjs",
+  "scripts/test-requirements-flow.mjs",
   "scripts/test-host-flow.mjs",
   "scripts/test-admin-flow.mjs",
 ];
