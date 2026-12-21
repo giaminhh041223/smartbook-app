@@ -243,6 +243,16 @@ await test("auth APIs reject cross-site origin", async () => {
   assert.equal(response.status, 403);
 });
 
+await test("auth APIs accept the site's own origin (browsers always send it)", async () => {
+  const { response, body } = await request("/api/auth/login", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Origin: BASE },
+    body: JSON.stringify({ email: "nobody@smartbook.test", password: "not-the-password" }),
+  });
+  assert.equal(response.status, 401, "a same-site browser request must reach the credential check");
+  assert.match(body, /invalid_credentials/);
+});
+
 await test("register rejects weak password", async () => {
   const { response, body } = await request("/api/auth/register", {
     method: "POST",
