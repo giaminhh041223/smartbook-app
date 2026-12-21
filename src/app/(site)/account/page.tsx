@@ -134,7 +134,9 @@ export default async function AccountPage() {
                       </Link>
                     </h3>
                     <p className="mt-0.5 text-sm text-muted">
-                      {booking.roomName} · {booking.rooms} phòng · {booking.guests} khách
+                      {booking.rooms === 0
+                        ? `${booking.roomName} · ${booking.guests} khách`
+                        : `${booking.roomName} · ${booking.rooms} phòng · ${booking.guests} khách`}
                     </p>
                   </div>
                   <div className="text-right">
@@ -142,29 +144,38 @@ export default async function AccountPage() {
                     <p className="text-[11px] text-muted">Đã gồm thuế & phí</p>
                   </div>
                 </div>
-                <dl className="mt-4 grid gap-2 border-t border-line pt-3 text-sm sm:grid-cols-3">
-                  <div>
-                    <dt className="text-[11px] font-semibold uppercase tracking-wider text-muted">Nhận phòng</dt>
-                    <dd className="mt-0.5 font-semibold">{formatDate(booking.checkIn)}</dd>
-                  </div>
-                  <div>
-                    <dt className="text-[11px] font-semibold uppercase tracking-wider text-muted">Trả phòng</dt>
-                    <dd className="mt-0.5 font-semibold">{formatDate(booking.checkOut)}</dd>
-                  </div>
-                  <div>
-                    <dt className="text-[11px] font-semibold uppercase tracking-wider text-muted">Số đêm</dt>
-                    <dd className="mt-0.5 font-semibold">{booking.nights} đêm</dd>
-                  </div>
-                </dl>
+                {booking.rooms === 0 ? (
+                  <dl className="mt-4 grid gap-2 border-t border-line pt-3 text-sm">
+                    <div>
+                      <dt className="text-[11px] font-semibold uppercase tracking-wider text-muted">Ngày đón</dt>
+                      <dd className="mt-0.5 font-semibold">{formatDate(booking.checkIn)}</dd>
+                    </div>
+                  </dl>
+                ) : (
+                  <dl className="mt-4 grid gap-2 border-t border-line pt-3 text-sm sm:grid-cols-3">
+                    <div>
+                      <dt className="text-[11px] font-semibold uppercase tracking-wider text-muted">Nhận phòng</dt>
+                      <dd className="mt-0.5 font-semibold">{formatDate(booking.checkIn)}</dd>
+                    </div>
+                    <div>
+                      <dt className="text-[11px] font-semibold uppercase tracking-wider text-muted">Trả phòng</dt>
+                      <dd className="mt-0.5 font-semibold">{formatDate(booking.checkOut)}</dd>
+                    </div>
+                    <div>
+                      <dt className="text-[11px] font-semibold uppercase tracking-wider text-muted">Số đêm</dt>
+                      <dd className="mt-0.5 font-semibold">{booking.nights} đêm</dd>
+                    </div>
+                  </dl>
+                )}
 
                 {booking.status === "pending_payment" ? (
                   <p className="mt-3 text-xs text-muted">
-                    Đang giữ phòng cho bạn.{" "}
+                    {booking.rooms === 0 ? "Đang giữ chuyến xe cho bạn." : "Đang giữ phòng cho bạn."}{" "}
                     <Link
                       href={`/booking/confirmation?code=${encodeURIComponent(booking.code)}`}
                       className="font-semibold text-teal-dark hover:underline"
                     >
-                      Hoàn tất đặt phòng
+                      {booking.rooms === 0 ? "Hoàn tất đặt xe" : "Hoàn tất đặt phòng"}
                     </Link>
                   </p>
                 ) : null}
@@ -172,8 +183,12 @@ export default async function AccountPage() {
                 {booking.status === "expired" || booking.status === "unfulfillable" ? (
                   <p className="mt-3 text-xs text-muted">
                     {booking.status === "expired"
-                      ? "Phòng đã được trả lại do hết thời gian giữ chỗ."
-                      : "Rất tiếc, phòng không còn trống nên đặt phòng này không thực hiện được."}
+                      ? booking.rooms === 0
+                        ? "Chuyến xe đã được trả lại do hết thời gian giữ chỗ."
+                        : "Phòng đã được trả lại do hết thời gian giữ chỗ."
+                      : booking.rooms === 0
+                        ? "Rất tiếc, xe không còn nên đặt xe này không thực hiện được."
+                        : "Rất tiếc, phòng không còn trống nên đặt phòng này không thực hiện được."}
                   </p>
                 ) : null}
 
@@ -191,9 +206,11 @@ export default async function AccountPage() {
                     <p className="text-[11px] text-muted">
                       {booking.refundable === false
                         ? "Hạng phòng không hoàn tiền."
-                        : "Hủy trước 48 giờ: hoàn 100% dự kiến · trước 24 giờ: hoàn 50%."}
+                        : booking.rooms === 0
+                          ? "Hủy trước giờ đón 48 giờ: hoàn 100% dự kiến · trước 24 giờ: hoàn 50%."
+                          : "Hủy trước 48 giờ: hoàn 100% dự kiến · trước 24 giờ: hoàn 50%."}
                     </p>
-                    <CancelBookingButton bookingId={booking.id} code={booking.code} />
+                    <CancelBookingButton bookingId={booking.id} code={booking.code} rideOnly={booking.rooms === 0} />
                   </div>
                 ) : null}
 

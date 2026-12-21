@@ -594,7 +594,37 @@ type CancelInput = {
   user: { id: string; role: string };
   reason: string | null;
   itemIds?: string[];
+  /** Work everything out, then roll the transaction back (see previewCancellation). */
+  dryRun?: boolean;
 };
+
+export type CancelPreview = {
+  /** The booking has not been paid, so cancelling it releases the hold and refunds nothing. */
+  pendingPayment: boolean;
+  items: { id: string; type: "ROOM" | "RIDE"; label: string; total: number; refund: number }[];
+  refundTotal: number;
+};
+
+class CancelPreviewSignal extends Error {
+  constructor(readonly preview: CancelPreview) {
+    super("cancel_preview");
+  }
+}
+
+/**
+ * UC-04 step 3: the refund the customer would get, shown before they confirm. It runs the real
+ * cancellation inside a transaction and rolls it back, so the figures always match what
+ * cancelling does and nothing is written.
+ */
+export async function previewCancellation(input: Omit<CancelInput, "dryRun">): Promise<CancelPreview> {
+  try {
+    await cancelBookingItems({ ...input, dryRun: true });
+  } catch (error) {
+    if (error instanceof CancelPreviewSignal) return error.preview;
+    throw error;
+  }
+  throw new Error("cancellation preview did not run");
+}
 
 /**
  * UC-04: cancels some or all room items of a booking, with the refund of each item
@@ -679,6 +709,7 @@ export async function cancelBookingItems(input: CancelInput) {
     }
 
     let refundTotal = 0;
+    const lines: { id: string; type: "ROOM" | "RIDE"; total: number; refund: number }[] = [];
     for (const item of targets) {
       const total = item.line_total + item.tax_total;
       // Money taken at the desk is settled at the desk, not through the gateway.
@@ -688,11 +719,28 @@ export async function cancelBookingItems(input: CancelInput) {
           ? refundForStart(total, new Date(item.pickup_time!).getTime(), item.refundable)
           : refundFor(total, item.check_in!, item.refundable);
       refundTotal += refund;
+      lines.push({ id: item.id, type: item.item_type, total, refund });
       await client.query(
         `update booking_items set status = 'CANCELLED', cancelled_at = now(), refund_total = $2
          where id = $1`,
         [item.id, refund],
       );
+    }
+
+    if (input.dryRun) {
+      const names = await client.query<{ id: string; label: string }>(
+        `select i.id, coalesce(r.name, 'Xe đưa đón') as label
+         from booking_items i left join room_types r on r.id = i.room_type_id
+         where i.id = any($1::uuid[])`,
+        [lines.map((line) => line.id)],
+      );
+      const label = new Map(names.rows.map((row) => [row.id, row.label]));
+      // Throwing rolls the transaction back: nothing above is kept.
+      throw new CancelPreviewSignal({
+        pendingPayment,
+        items: lines.map((line) => ({ ...line, label: label.get(line.id) ?? "Mục đặt" })),
+        refundTotal,
+      });
     }
 
     const stillOpen = open.rows.length - targets.length;

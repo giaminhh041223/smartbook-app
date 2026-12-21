@@ -25,10 +25,13 @@ export function BookingPayment({
   bookingId,
   expiresAt,
   paymentStatus,
+  rideOnly = false,
 }: {
   bookingId: string;
   expiresAt: string | null;
   paymentStatus: "PENDING" | "SUCCESS" | "FAILED" | null;
+  /** The booking holds a ride and no room, so the wording talks about the car. */
+  rideOnly?: boolean;
 }) {
   const router = useRouter();
   const [now, setNow] = useState(() => Date.now());
@@ -88,8 +91,10 @@ export function BookingPayment({
           data-testid="hold-countdown"
         >
           {expired
-            ? "Đã hết thời gian giữ phòng. Bạn vẫn có thể thử xác nhận nếu phòng còn trống."
-            : `Phòng đang được giữ cho bạn: ${minutes}:${String(rest).padStart(2, "0")}`}
+            ? rideOnly
+              ? "Đã hết thời gian giữ chuyến xe. Bạn vẫn có thể thử xác nhận nếu xe còn nhận chuyến."
+              : "Đã hết thời gian giữ phòng. Bạn vẫn có thể thử xác nhận nếu phòng còn trống."
+            : `${rideOnly ? "Chuyến xe" : "Phòng"} đang được giữ cho bạn: ${minutes}:${String(rest).padStart(2, "0")}`}
         </p>
       ) : null}
       {paymentStatus === "PENDING" ? (
@@ -99,7 +104,7 @@ export function BookingPayment({
       ) : null}
       {paymentStatus === "FAILED" ? (
         <p className="mt-2 text-sm font-semibold text-coral-dark" role="status" data-testid="payment-failed">
-          Thanh toán không thành công. Bạn có thể thử lại trong thời gian giữ phòng.
+          Thanh toán không thành công. Bạn có thể thử lại trong thời gian giữ {rideOnly ? "chuyến xe" : "phòng"}.
         </p>
       ) : null}
       <p className="mt-2 text-xs text-muted">

@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { roleHome, type SessionUser } from "@/lib/auth-shared";
+import { normalizePhone } from "@/lib/phone";
 import { Icon, type IconName } from "./icons";
 
 const BENEFITS: { icon: IconName; title: string; body: string }[] = [
@@ -11,38 +12,84 @@ const BENEFITS: { icon: IconName; title: string; body: string }[] = [
   { icon: "building", title: "Quản lý chỗ nghỉ", body: "Đăng chỗ nghỉ và theo dõi trạng thái duyệt." },
   {
     icon: "shield",
-    title: "Phiên bảo mật",
-    body: "Mật khẩu hash scrypt, cookie HttpOnly, phân quyền server-side.",
+    title: "Tài khoản được bảo vệ",
+    body: "Mật khẩu được mã hóa và mỗi vai trò chỉ dùng được chức năng của mình.",
   },
 ];
 
-const ERROR_TEXT: Record<string, string> = {
-  invalid_credentials: "Email hoặc mật khẩu không đúng.",
-  email_taken: "Email này đã có tài khoản. Hãy đăng nhập.",
-  weak_password: "Mật khẩu cần ít nhất 10 ký tự.",
-  invalid_email: "Email chưa đúng định dạng.",
-  invalid_name: "Họ tên cần ít nhất 2 ký tự.",
-  rate_limited: "Bạn thao tác quá nhanh. Vui lòng thử lại sau ít phút.",
-  database_unavailable: "Hệ thống đăng nhập tạm thời không sẵn sàng.",
+type Field = "fullName" | "email" | "phone" | "password" | "consent" | "form";
+type Errors = Partial<Record<Field, string>>;
+
+const MESSAGES = {
+  name: "Họ tên cần ít nhất 2 ký tự.",
+  email: "Email chưa đúng định dạng.",
+  phone: "Số điện thoại chưa đúng. Ví dụ: 0912 345 678.",
+  weakPassword: "Mật khẩu cần ít nhất 10 ký tự.",
+  consent: "Vui lòng đồng ý với Điều khoản sử dụng và Chính sách quyền riêng tư để tạo tài khoản.",
 };
+
+// What the server can answer, and which field it belongs to.
+const SERVER_ERRORS: Record<string, { field: Field; text: string }> = {
+  invalid_credentials: { field: "form", text: "Email hoặc mật khẩu không đúng." },
+  email_taken: { field: "email", text: "Email này đã có tài khoản. Hãy đăng nhập." },
+  weak_password: { field: "password", text: MESSAGES.weakPassword },
+  invalid_email: { field: "email", text: MESSAGES.email },
+  invalid_name: { field: "fullName", text: MESSAGES.name },
+  invalid_phone: { field: "phone", text: MESSAGES.phone },
+  consent_required: { field: "consent", text: MESSAGES.consent },
+  rate_limited: { field: "form", text: "Bạn thao tác quá nhanh. Vui lòng thử lại sau ít phút." },
+  database_unavailable: { field: "form", text: "Hệ thống đăng nhập tạm thời không sẵn sàng." },
+};
+
+function FieldError({ id, message }: { id: string; message?: string }) {
+  if (!message) return null;
+  return (
+    <p id={id} role="alert" className="mt-1.5 text-xs font-semibold text-coral-dark">
+      {message}
+    </p>
+  );
+}
 
 export function AuthForm({ nextPath }: { nextPath: string }) {
   const router = useRouter();
   const [mode, setMode] = useState<"login" | "register">("login");
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
+  const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
-  const [error, setError] = useState("");
+  const [consent, setConsent] = useState(false);
+  const [errors, setErrors] = useState<Errors>({});
   const [submitting, setSubmitting] = useState(false);
+
+  // Put the cursor on the first field that needs fixing, as the native bubbles used to.
+  useEffect(() => {
+    document.querySelector<HTMLElement>('[data-auth-form] [aria-invalid="true"]')?.focus();
+  }, [errors]);
 
   function switchMode(next: "login" | "register") {
     setMode(next);
-    setError("");
+    setErrors({});
+  }
+
+  function validate(): Errors {
+    const found: Errors = {};
+    if (mode === "register" && fullName.trim().length < 2) found.fullName = MESSAGES.name;
+    if (!/^\S+@\S+\.\S+$/.test(email.trim())) found.email = MESSAGES.email;
+    if (mode === "register" && !normalizePhone(phone)) found.phone = MESSAGES.phone;
+    if (mode === "register" && password.length < 10) found.password = MESSAGES.weakPassword;
+    if (mode === "login" && !password) found.password = "Vui lòng nhập mật khẩu.";
+    if (mode === "register" && !consent) found.consent = MESSAGES.consent;
+    return found;
   }
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setError("");
+    const found = validate();
+    if (Object.keys(found).length > 0) {
+      setErrors(found);
+      return;
+    }
+    setErrors({});
     setSubmitting(true);
 
     try {
@@ -50,7 +97,9 @@ export function AuthForm({ nextPath }: { nextPath: string }) {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(
-          mode === "login" ? { email, password } : { fullName, email, password },
+          mode === "login"
+            ? { email, password }
+            : { fullName, email, phone: phone.trim(), password, consent },
         ),
       });
       const data = (await response.json().catch(() => ({}))) as {
@@ -59,7 +108,12 @@ export function AuthForm({ nextPath }: { nextPath: string }) {
       };
 
       if (!response.ok || !data.user) {
-        setError(ERROR_TEXT[data.error ?? ""] ?? "Không thể đăng nhập lúc này. Vui lòng thử lại.");
+        const known = SERVER_ERRORS[data.error ?? ""];
+        setErrors(
+          known
+            ? { [known.field]: known.text }
+            : { form: "Không thể đăng nhập lúc này. Vui lòng thử lại." },
+        );
         return;
       }
 
@@ -67,10 +121,17 @@ export function AuthForm({ nextPath }: { nextPath: string }) {
       router.push(target);
       router.refresh();
     } catch {
-      setError("Không kết nối được máy chủ. Kiểm tra mạng và thử lại.");
+      setErrors({ form: "Không kết nối được máy chủ. Kiểm tra mạng và thử lại." });
     } finally {
       setSubmitting(false);
     }
+  }
+
+  function inputProps(field: Field) {
+    return {
+      "aria-invalid": errors[field] ? (true as const) : undefined,
+      "aria-describedby": errors[field] ? `auth-${field}-error` : undefined,
+    };
   }
 
   return (
@@ -83,8 +144,7 @@ export function AuthForm({ nextPath }: { nextPath: string }) {
           mọi hành trình.
         </h1>
         <p className="mt-3 max-w-md text-sm leading-7 text-muted">
-          Đăng nhập để đặt phòng, xem lại chuyến đi và quản lý chỗ nghỉ của bạn. Thông tin đặt
-          phòng được bảo vệ bằng phiên đăng nhập phía máy chủ.
+          Đăng nhập để đặt phòng, xem lại chuyến đi và quản lý chỗ nghỉ của bạn.
         </p>
 
         <ul className="mt-7 space-y-4">
@@ -142,7 +202,7 @@ export function AuthForm({ nextPath }: { nextPath: string }) {
             : "Tạo tài khoản miễn phí để đặt phòng và quản lý chỗ nghỉ."}
         </p>
 
-        <form onSubmit={submit} className="mt-5 space-y-4">
+        <form onSubmit={submit} noValidate data-auth-form className="mt-5 space-y-4">
           {mode === "register" ? (
             <label className="block">
               <span className="label">Họ và tên</span>
@@ -153,10 +213,10 @@ export function AuthForm({ nextPath }: { nextPath: string }) {
                 onChange={(event) => setFullName(event.target.value)}
                 autoComplete="name"
                 placeholder="Nguyễn Minh Anh"
-                required
-                minLength={2}
                 maxLength={120}
+                {...inputProps("fullName")}
               />
+              <FieldError id="auth-fullName-error" message={errors.fullName} />
             </label>
           ) : null}
 
@@ -170,9 +230,28 @@ export function AuthForm({ nextPath }: { nextPath: string }) {
               onChange={(event) => setEmail(event.target.value)}
               autoComplete="email"
               placeholder="ban@example.com"
-              required
+              {...inputProps("email")}
             />
+            <FieldError id="auth-email-error" message={errors.email} />
           </label>
+
+          {mode === "register" ? (
+            <label className="block">
+              <span className="label">Số điện thoại</span>
+              <input
+                className="input"
+                data-testid="auth-phone"
+                type="tel"
+                inputMode="tel"
+                value={phone}
+                onChange={(event) => setPhone(event.target.value)}
+                autoComplete="tel"
+                placeholder="09xx xxx xxx"
+                {...inputProps("phone")}
+              />
+              <FieldError id="auth-phone-error" message={errors.phone} />
+            </label>
+          ) : null}
 
           <label className="block">
             <span className="label">Mật khẩu</span>
@@ -184,15 +263,42 @@ export function AuthForm({ nextPath }: { nextPath: string }) {
               onChange={(event) => setPassword(event.target.value)}
               autoComplete={mode === "login" ? "current-password" : "new-password"}
               placeholder={mode === "register" ? "Tối thiểu 10 ký tự" : "Mật khẩu của bạn"}
-              required
-              minLength={mode === "register" ? 10 : undefined}
               maxLength={200}
+              {...inputProps("password")}
             />
+            <FieldError id="auth-password-error" message={errors.password} />
           </label>
 
-          {error ? (
+          {mode === "register" ? (
+            <div>
+              <label className="flex items-start gap-2 text-sm text-muted">
+                <input
+                  type="checkbox"
+                  data-testid="auth-consent"
+                  checked={consent}
+                  onChange={(event) => setConsent(event.target.checked)}
+                  className="mt-1 h-4 w-4 accent-teal"
+                  {...inputProps("consent")}
+                />
+                <span>
+                  Tôi đồng ý với{" "}
+                  <Link href="/legal/terms" className="font-semibold text-teal-dark hover:underline">
+                    Điều khoản sử dụng
+                  </Link>{" "}
+                  và{" "}
+                  <Link href="/legal/privacy" className="font-semibold text-teal-dark hover:underline">
+                    Chính sách quyền riêng tư
+                  </Link>
+                  .
+                </span>
+              </label>
+              <FieldError id="auth-consent-error" message={errors.consent} />
+            </div>
+          ) : null}
+
+          {errors.form ? (
             <p role="alert" className="rounded-lg bg-coral/10 px-3 py-2 text-sm font-semibold text-coral-dark">
-              {error}
+              {errors.form}
             </p>
           ) : null}
 
@@ -228,17 +334,19 @@ export function AuthForm({ nextPath }: { nextPath: string }) {
           )}
         </p>
 
-        <p className="mt-5 border-t border-line pt-4 text-[11px] leading-5 text-muted">
-          Bằng việc tiếp tục, bạn đồng ý với{" "}
-          <Link href="/legal/terms" className="font-semibold text-teal-dark hover:underline">
-            Điều khoản
-          </Link>{" "}
-          và{" "}
-          <Link href="/legal/privacy" className="font-semibold text-teal-dark hover:underline">
-            Chính sách quyền riêng tư
-          </Link>
-          .
-        </p>
+        {mode === "login" ? (
+          <p className="mt-5 border-t border-line pt-4 text-[11px] leading-5 text-muted">
+            Bằng việc tiếp tục, bạn đồng ý với{" "}
+            <Link href="/legal/terms" className="font-semibold text-teal-dark hover:underline">
+              Điều khoản
+            </Link>{" "}
+            và{" "}
+            <Link href="/legal/privacy" className="font-semibold text-teal-dark hover:underline">
+              Chính sách quyền riêng tư
+            </Link>
+            .
+          </p>
+        ) : null}
       </section>
     </div>
   );

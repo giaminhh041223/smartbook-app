@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { roleHome, type SessionUser } from "@/lib/auth-shared";
 import { Icon, type IconName } from "./icons";
+import { Logo } from "./logo";
 
 const NAV: { href: string; label: string; icon: IconName }[] = [
   { href: "/", label: "Lưu trú", icon: "bed" },
@@ -44,10 +45,7 @@ export function SiteHeader() {
     <header className="sticky top-0 z-50 border-b border-white/10 bg-[linear-gradient(100deg,#0e2a47_0%,#0b1f33_55%,#103b5a_100%)] text-white shadow-lg shadow-navy/10">
       <div className="container-page flex h-[68px] items-center justify-between gap-4">
         <Link href="/" className="flex shrink-0 items-center gap-2.5" aria-label="SmartBook — trang chủ">
-          <span className="grid h-9 w-9 place-items-center rounded-xl bg-teal text-white shadow-sm shadow-teal/30">
-            <Icon name="book" size={20} />
-          </span>
-          <span className="font-display text-xl font-extrabold tracking-tight">SmartBook</span>
+          <Logo tone="dark" size={34} />
         </Link>
 
         <nav className="hidden items-center gap-1 lg:flex" aria-label="Điều hướng chính">
@@ -99,6 +97,9 @@ export function SiteHeader() {
                 </button>
               </form>
             </>
+          ) : user === undefined ? (
+            // Still asking the server who is signed in: keep the space instead of flashing "Đăng nhập".
+            <span aria-hidden className="hidden h-9 w-28 sm:block" />
           ) : (
             <Link
               href="/login"

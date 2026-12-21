@@ -55,6 +55,8 @@ export function TransferPicker({
   suggestedArrival?: string;
   onChange: (ride: RideDraft | null) => void;
 }) {
+  // Without a room booking next to it the ride is paid for on its own.
+  const standalone = !suggestedArrival;
   const [passengers, setPassengers] = useState(Math.max(1, defaultPassengers));
   const [luggage, setLuggage] = useState(Math.min(passengers, 10));
   const [direction, setDirection] = useState<"to_property" | "from_property">("to_property");
@@ -224,7 +226,8 @@ export function TransferPicker({
         </label>
       ) : null}
       <p className="text-[11px] text-muted">
-        Giá cố định theo tuyến, thanh toán cùng đặt phòng. Đặt xe trước giờ đón ít nhất 3 giờ.
+        {standalone ? "Giá cố định theo tuyến, thanh toán trực tuyến ở bước tiếp theo." : "Giá cố định theo tuyến, thanh toán cùng đặt phòng."}{" "}
+        Đặt xe trước giờ đón ít nhất 3 giờ.
       </p>
     </div>
   );

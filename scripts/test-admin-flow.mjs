@@ -73,7 +73,7 @@ try {
   const register = await fetch(`${BASE}/api/auth/register`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ fullName: "Admin Flow User", email: testEmail, password: testPassword }),
+    body: JSON.stringify({ fullName: "Admin Flow User", email: testEmail, phone: "0912345678", password: testPassword, consent: true }),
   });
   assert.equal(register.status, 201, "test user registration failed");
   testUserId = (await register.json()).user.id;

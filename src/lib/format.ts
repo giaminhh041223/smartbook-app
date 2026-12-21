@@ -16,6 +16,20 @@ export function shortVnd(value: number) {
 
 const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
 
+/** "3,5 km", or "800 m" under one kilometre. */
+export function formatKm(km: number) {
+  if (km < 1) return `${Math.max(50, Math.round((km * 1000) / 50) * 50)} m`;
+  return `${km.toFixed(1).replace(".", ",")} km`;
+}
+
+/**
+ * The distance is measured from the centre of the destination, not from the visitor, so say so:
+ * "cách trung tâm 3,5 km" next to the destination name, or "cách trung tâm Đà Nẵng 3,5 km" on its own.
+ */
+export function distanceFromCenter(km: number, place?: string) {
+  return `cách trung tâm ${place ? `${place} ` : ""}${formatKm(km)}`;
+}
+
 export function parseISODate(value: string) {
   const match = ISO_DATE.exec(value);
   if (!match) return null;
@@ -39,16 +53,27 @@ export function isValidISODate(value: string) {
   return parseISODate(value) !== null;
 }
 
+// Fixed names instead of Intl's "weekday": Node and browsers ship different Vietnamese
+// data ("Thứ 2" vs "Th 2"), which made server and client render different text.
+const WEEKDAYS = ["CN", "Th 2", "Th 3", "Th 4", "Th 5", "Th 6", "Th 7"];
+
 export function formatDate(value: string) {
   const date = parseISODate(value);
   if (!date) return "—";
-  return new Intl.DateTimeFormat("vi-VN", {
-    weekday: "short",
-    day: "2-digit",
-    month: "2-digit",
-    year: "numeric",
-    timeZone: "UTC",
-  }).format(date);
+  const day = String(date.getUTCDate()).padStart(2, "0");
+  const month = String(date.getUTCMonth() + 1).padStart(2, "0");
+  return `${WEEKDAYS[date.getUTCDay()]}, ${day}/${month}/${date.getUTCFullYear()}`;
+}
+
+/**
+ * Credit line under a photo. Pictures we produced ourselves need no author or licence text,
+ * while third-party photos keep theirs because the licence requires it.
+ */
+export function imageCredit(image?: { author?: string; license?: string }) {
+  const author = image?.author?.trim();
+  const license = image?.license?.trim();
+  if (!author || /ImageGen/i.test(author) || /generated asset/i.test(license ?? "")) return "Ảnh minh họa";
+  return `Ảnh minh họa: ${author}${license ? ` · ${license}` : ""}`;
 }
 
 /** Date and time in Vietnam, for pickups: "16/01/2027, 08:30". */

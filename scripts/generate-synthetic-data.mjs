@@ -329,6 +329,13 @@ for (const destination of destinations) {
         payment: "Thẻ ngân hàng, tiền mặt",
       },
     });
+    // The distance shown to guests must match the pin on the map, so derive it from the coordinates.
+    // (The randFloat call in the literal above is kept only so the random stream, and every value
+    // generated after it, stays exactly as it was.)
+    const created = hotels[hotels.length - 1];
+    created.distanceToCenterKm = round(distanceKm(created.lat, created.lng, destination.lat, destination.lng), 1);
+    // The description quotes the distance to the landmark; keep it equal to the number above.
+    created.description = created.description.replace(/khoảng [\d.]+ km/, `khoảng ${created.distanceToCenterKm} km`);
   }
 }
 

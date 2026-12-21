@@ -8,7 +8,7 @@ export const destinations = Array.from(
   new Map(hotels.map((hotel) => [hotel.destination.slug, hotel.destination])).values(),
 ).sort((a, b) => a.name.localeCompare(b.name, "vi"));
 
-export async function loadHotels(): Promise<Hotel[]> {
+async function fetchCatalog(): Promise<Hotel[]> {
   if (hasDatabase()) {
     try {
       return await getHotelSummaries();
@@ -20,6 +20,30 @@ export async function loadHotels(): Promise<Hotel[]> {
     }
   }
   return hotels;
+}
+
+type CatalogEntry = { at: number; value: Promise<Hotel[]> };
+const globalForCatalog = globalThis as unknown as { smartbookCatalog?: CatalogEntry };
+
+/**
+ * The catalog changes only when a host edits or an admin approves a property, so listing pages
+ * can reuse a copy for a few seconds instead of paying several database round trips per request
+ * (sorting and filtering re-render the page each time). Callers that need the latest rows,
+ * such as tests and writes, leave maxAgeMs unset and always read the database.
+ */
+export async function loadHotels(options: { maxAgeMs?: number } = {}): Promise<Hotel[]> {
+  const maxAgeMs = options.maxAgeMs ?? 0;
+  if (maxAgeMs <= 0 || !hasDatabase()) return fetchCatalog();
+
+  const cached = globalForCatalog.smartbookCatalog;
+  if (cached && Date.now() - cached.at < maxAgeMs) return cached.value;
+
+  const value = fetchCatalog();
+  globalForCatalog.smartbookCatalog = { at: Date.now(), value };
+  value.catch(() => {
+    if (globalForCatalog.smartbookCatalog?.value === value) globalForCatalog.smartbookCatalog = undefined;
+  });
+  return value;
 }
 
 export async function loadHotelBySlug(slug: string): Promise<Hotel | undefined> {

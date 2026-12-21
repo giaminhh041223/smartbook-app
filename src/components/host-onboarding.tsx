@@ -443,7 +443,7 @@ export function HostOnboarding({ destinations }: { destinations: Destination[] }
         {step === 4 ? (
           <div>
             <h2 className="font-display text-xl font-extrabold">Ảnh chỗ nghỉ</h2>
-            <p className="mt-1 text-sm text-muted">Chọn từ bộ ảnh demo (generated, không dùng ảnh thương mại).</p>
+            <p className="mt-1 text-sm text-muted">Chọn từ thư viện ảnh có sẵn.</p>
             <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
               {IMAGES.map((image) => {
                 const selected = draft.images.includes(image);
@@ -456,7 +456,7 @@ export function HostOnboarding({ destinations }: { destinations: Destination[] }
                       selected ? "border-teal ring-2 ring-teal/20" : "border-transparent"
                     }`}
                   >
-                    <Image src={image} alt="Ảnh demo" fill sizes="33vw" className="object-cover" />
+                    <Image src={image} alt="Ảnh chỗ nghỉ" fill sizes="33vw" className="object-cover" />
                     {selected ? (
                       <span className="absolute right-2 top-2 grid h-6 w-6 place-items-center rounded-full bg-teal-dark text-xs font-bold text-white">✓</span>
                     ) : null}

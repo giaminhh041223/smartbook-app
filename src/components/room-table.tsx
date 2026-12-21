@@ -148,7 +148,7 @@ export function RoomTable({ hotel, query, availability = null }: Props) {
                     </p>
                     <p className="flex items-center gap-1.5">
                       <Icon name="creditCard" size={13} />
-                      {room.payAtProperty ? "Thanh toán tại chỗ" : "Thanh toán trước"}
+                      Thanh toán trực tuyến khi đặt
                     </p>
                   </div>
 
@@ -237,7 +237,7 @@ export function RoomTable({ hotel, query, availability = null }: Props) {
                 </p>
                 <p className="flex items-center gap-1.5">
                   <Icon name="shield" size={13} className="text-teal-dark" />
-                  Thanh toán tại chỗ · Hủy theo chính sách hạng phòng
+                  Thanh toán trực tuyến · Hủy theo chính sách hạng phòng
                 </p>
                 <p className="flex items-center gap-1.5">
                   <Icon name="check" size={13} className="text-teal-dark" />

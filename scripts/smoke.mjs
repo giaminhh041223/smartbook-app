@@ -246,10 +246,28 @@ await test("auth APIs reject cross-site origin", async () => {
 await test("register rejects weak password", async () => {
   const { response, body } = await request("/api/auth/register", {
     method: "POST",
-    ...json({ fullName: "Smoke Tester", email: "smoke-weak@smartbook.test", password: "short" }),
+    ...json({ fullName: "Smoke Tester", email: "smoke-weak@smartbook.test", phone: "0912345678", password: "short", consent: true }),
   });
   assert.equal(response.status, 400);
   assert.match(body, /weak_password/);
+});
+
+await test("register needs a valid phone number", async () => {
+  const { response, body } = await request("/api/auth/register", {
+    method: "POST",
+    ...json({ fullName: "Smoke Tester", email: "smoke-phone@smartbook.test", phone: "abc", password: "long-enough-password", consent: true }),
+  });
+  assert.equal(response.status, 400);
+  assert.match(body, /invalid_phone/);
+});
+
+await test("register needs the privacy consent", async () => {
+  const { response, body } = await request("/api/auth/register", {
+    method: "POST",
+    ...json({ fullName: "Smoke Tester", email: "smoke-consent@smartbook.test", phone: "0912345678", password: "long-enough-password", consent: false }),
+  });
+  assert.equal(response.status, 400);
+  assert.match(body, /consent_required/);
 });
 
 await test("login rejects wrong credentials", async () => {

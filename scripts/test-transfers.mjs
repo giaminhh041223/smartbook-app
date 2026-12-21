@@ -316,6 +316,23 @@ try {
   await assert.rejects(booking.cancelBookingItems({ bookingId: (await pickupAt(60)).id, user: { id: other, role: "customer" }, reason: null }), { code: "forbidden" });
   console.log("PASS  ride refunds follow the 48 h / 24 h rule from the pickup time");
 
+  // UC-04 step 3: the preview shows what the cancellation then pays, and changes nothing.
+  const previewed = await pickupAt(30);
+  const preview = await booking.previewCancellation({ bookingId: previewed.id, user: { id: guest, role: "customer" }, reason: null });
+  assert.deepEqual([preview.pendingPayment, preview.refundTotal, preview.items.length], [false, 150000, 1]);
+  assert.equal(preview.items[0].refund, 150000);
+  assert.equal((await one("select status from bookings where id = $1", [previewed.id])).status, "confirmed", "a preview cancels nothing");
+  assert.equal((await one("select status from booking_items where booking_id = $1", [previewed.id])).status, "CONFIRMED");
+  assert.equal((await one("select count(*)::int as n from refunds where booking_id = $1", [previewed.id])).n, 0, "a preview records no refund");
+  await assert.rejects(booking.previewCancellation({ bookingId: previewed.id, user: { id: other, role: "customer" }, reason: null }), { code: "forbidden" });
+  const real = await booking.cancelBookingItems({ bookingId: previewed.id, user: { id: guest, role: "customer" }, reason: null });
+  assert.equal(real.refund_total, preview.refundTotal, "the cancellation pays exactly what the preview showed");
+  const unpaidPreview = (await book([ride(sedanA.id)])).row;
+  const unpaidShown = await booking.previewCancellation({ bookingId: unpaidPreview.id, user: { id: guest, role: "customer" }, reason: null });
+  assert.deepEqual([unpaidShown.pendingPayment, unpaidShown.refundTotal], [true, 0]);
+  assert.equal((await one("select status from bookings where id = $1", [unpaidPreview.id])).status, "pending_payment", "previewing an unpaid booking keeps it held");
+  console.log("PASS  UC-04: the refund is shown before confirming and matches the real cancellation");
+
   // a booking that was never paid just releases
   const unpaid = (await book([ride(sedanA.id)])).row;
   const released = await booking.cancelBookingItems({ bookingId: unpaid.id, user: { id: guest, role: "customer" }, reason: null });

@@ -17,6 +17,17 @@ const HEADINGS: Record<BookingStatus, string> = {
   completed: "Kỳ nghỉ đã hoàn tất",
 };
 
+// A booking with a ride and no room is an "đặt xe", not an "đặt phòng".
+const RIDE_HEADINGS: Record<BookingStatus, string> = {
+  pending_payment: "Hoàn tất đặt xe",
+  confirmed: "Đặt xe thành công!",
+  partially_cancelled: "Đặt xe đã hủy một phần",
+  cancelled: "Đặt xe đã hủy",
+  expired: "Đã hết thời gian giữ chuyến xe",
+  unfulfillable: "Không còn xe cho đặt xe này",
+  completed: "Chuyến xe đã hoàn tất",
+};
+
 export function BookingConfirmation({ booking }: { booking: ConfirmationBooking | null }) {
   if (!booking) {
     return (
@@ -31,6 +42,7 @@ export function BookingConfirmation({ booking }: { booking: ConfirmationBooking 
   }
 
   const confirmed = booking.status === "confirmed";
+  const rideOnly = booking.rooms === 0 && booking.rides.length > 0;
   return (
     <div className="mx-auto max-w-2xl">
       {confirmed ? <BookingSteps current={3} /> : null}
@@ -40,9 +52,11 @@ export function BookingConfirmation({ booking }: { booking: ConfirmationBooking 
           <div className="grid h-12 w-12 place-items-center rounded-full bg-white/20">
             <Icon name={confirmed ? "check" : "calendar"} size={24} />
           </div>
-          <h1 className="mt-4 font-display text-3xl font-extrabold">{HEADINGS[booking.status]}</h1>
+          <h1 className="mt-4 font-display text-3xl font-extrabold">
+            {rideOnly ? RIDE_HEADINGS[booking.status] : HEADINGS[booking.status]}
+          </h1>
           <p className="mt-1 text-sm text-white/85">
-            Mã đặt phòng: <span className="font-mono font-bold">{booking.code}</span>
+            {rideOnly ? "Mã đặt xe" : "Mã đặt phòng"}: <span className="font-mono font-bold">{booking.code}</span>
           </p>
         </div>
         <div className="p-6">
@@ -117,7 +131,12 @@ export function BookingConfirmation({ booking }: { booking: ConfirmationBooking 
           </div>
 
           {booking.status === "pending_payment" ? (
-            <BookingPayment bookingId={booking.id} expiresAt={booking.expiresAt ?? null} paymentStatus={booking.paymentStatus} />
+            <BookingPayment
+              bookingId={booking.id}
+              expiresAt={booking.expiresAt ?? null}
+              paymentStatus={booking.paymentStatus}
+              rideOnly={rideOnly}
+            />
           ) : booking.refundAmount > 0 ? (
             <p className="mt-3 rounded-lg bg-teal/5 px-3 py-2 text-sm font-semibold text-teal-dark" data-testid="refund-note">
               Đã hoàn {vnd(booking.refundAmount)} về phương thức thanh toán của bạn. Thời gian ghi có tùy ngân hàng.

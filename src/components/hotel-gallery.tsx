@@ -3,6 +3,7 @@
 import Image from "next/image";
 import { useEffect, useState } from "react";
 import type { HotelImage } from "@/lib/types";
+import { imageCredit } from "@/lib/format";
 import { Icon } from "./icons";
 
 const FALLBACK: HotelImage = {
@@ -44,6 +45,7 @@ export function HotelGallery({ images, hotelName }: { images: HotelImage[]; hote
   }
 
   const current = gallery[index] ?? gallery[0];
+  const thumbnails = gallery.slice(1, 5);
 
   return (
     <>
@@ -74,12 +76,17 @@ export function HotelGallery({ images, hotelName }: { images: HotelImage[]; hote
           </button>
         </div>
         <div className="grid grid-cols-2 gap-2">
-          {gallery.slice(1, 5).map((image, imageIndex) => (
+          {thumbnails.map((image, imageIndex) => (
             <button
               key={image.url + image.sortOrder}
               type="button"
               onClick={() => openAt(imageIndex + 1)}
-              className="relative aspect-[4/3] overflow-hidden rounded-xl bg-sand"
+              className={`relative overflow-hidden rounded-xl bg-sand ${
+                // An odd last picture takes the whole row instead of leaving a hole beside it.
+                thumbnails.length % 2 === 1 && imageIndex === thumbnails.length - 1
+                  ? "col-span-2 aspect-[8/3]"
+                  : "aspect-[4/3]"
+              }`}
               aria-label={`Mở ảnh: ${image.alt}`}
             >
               <Image
@@ -149,9 +156,7 @@ export function HotelGallery({ images, hotelName }: { images: HotelImage[]; hote
 
             <div className="mt-3 flex items-center justify-between gap-3">
               <p className="min-w-0 truncate text-xs text-white/80">
-                {current.alt}
-                {current.author ? ` · ${current.author}` : ""}
-                {current.license ? ` · ${current.license}` : ""}
+                {current.alt} · {imageCredit(current)}
               </p>
               <div className="flex shrink-0 gap-1.5 overflow-x-auto">
                 {gallery.map((image, imageIndex) => (

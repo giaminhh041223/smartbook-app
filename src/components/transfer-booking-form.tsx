@@ -34,6 +34,8 @@ export function TransferBookingForm({
   const [guestEmail, setGuestEmail] = useState(initialEmail);
   const [guestPhone, setGuestPhone] = useState("");
   const [error, setError] = useState("");
+  const [terms, setTerms] = useState(false);
+  const [termsError, setTermsError] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const idempotencyKey = useRef<string | null>(null);
 
@@ -45,6 +47,12 @@ export function TransferBookingForm({
     }
     if (!guestName.trim() || !/^\S+@\S+\.\S+$/.test(guestEmail)) {
       setError("Vui lòng nhập họ tên và email hợp lệ.");
+      return;
+    }
+    if (!terms) {
+      setError("");
+      setTermsError("Vui lòng đồng ý với Điều khoản sử dụng và chính sách hủy để tiếp tục.");
+      document.querySelector<HTMLInputElement>('[data-testid="terms"]')?.focus();
       return;
     }
     setError("");
@@ -88,7 +96,7 @@ export function TransferBookingForm({
 
   return (
     <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
-      <form onSubmit={submit} className="card p-5">
+      <form onSubmit={submit} noValidate className="card p-5">
         <h2 className="font-display text-xl font-extrabold">Chọn chuyến xe</h2>
         <div className="mt-4">
           <TransferPicker hotelId={hotelId} defaultPassengers={2} onChange={setRide} />
@@ -111,12 +119,28 @@ export function TransferBookingForm({
         </div>
 
         <label className="mt-4 flex items-start gap-2 text-sm text-muted">
-          <input type="checkbox" required className="mt-1 h-4 w-4 accent-teal" data-testid="terms" />
+          <input
+            type="checkbox"
+            checked={terms}
+            onChange={(event) => {
+              setTerms(event.target.checked);
+              if (event.target.checked) setTermsError("");
+            }}
+            aria-invalid={termsError ? true : undefined}
+            aria-describedby={termsError ? "terms-error" : undefined}
+            className="mt-1 h-4 w-4 accent-teal"
+            data-testid="terms"
+          />
           <span>
             Tôi đồng ý với <Link href="/legal/terms" className="font-semibold text-teal-dark hover:underline">Điều khoản sử dụng</Link>{" "}
             và chính sách hủy: hoàn 100% trước giờ đón 48 giờ, 50% trước 24 giờ.
           </span>
         </label>
+        {termsError ? (
+          <p id="terms-error" role="alert" className="mt-1.5 text-sm font-semibold text-coral-dark">
+            {termsError}
+          </p>
+        ) : null}
         {error ? <p className="mt-3 rounded-lg bg-coral/10 px-3 py-2 text-sm font-semibold text-coral-dark" role="alert">{error}</p> : null}
         <button type="submit" disabled={submitting} data-testid="transfer-submit" className="btn btn-primary mt-5 w-full disabled:opacity-60 sm:w-auto">
           {submitting ? "Đang tạo đặt xe..." : "Tiếp tục thanh toán"}

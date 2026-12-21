@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { FrontDeskOverview } from "@/lib/frontdesk";
-import { formatDate, formatDateTime } from "@/lib/format";
+import { formatDate, formatDateShort, formatDateTime } from "@/lib/format";
 
 type Blocker = { bookingId: string; code: string | null; guestName: string | null; expiresAt: string; releasable: boolean };
 type Block = { reason: "sold_out" | "releasable_holds" | "protected_holds"; blockers: Blocker[] };
@@ -97,7 +97,7 @@ export function FrontDesk({ overview }: { overview: FrontDeskOverview }) {
           <thead className="bg-sand text-xs uppercase tracking-wider text-muted">
             <tr>
               <th className="px-4 py-3">Loại phòng</th>
-              {overview.rooms[0]?.nights.map((night) => <th key={night.date} className="px-2 py-3 text-center">{formatDate(night.date).slice(0, 5)}</th>)}
+              {overview.rooms[0]?.nights.map((night) => <th key={night.date} className="px-2 py-3 text-center">{formatDateShort(night.date)}</th>)}
             </tr>
           </thead>
           <tbody>

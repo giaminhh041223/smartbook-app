@@ -21,6 +21,9 @@ import { formatDate, hotelTypeLabels, vnd } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
 
+/** Sorting and filtering re-render this page; reuse the catalog briefly instead of re-reading it. */
+const CATALOG_CACHE_MS = 30_000;
+
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
 export async function generateMetadata({
@@ -44,20 +47,22 @@ export async function generateMetadata({
 export default async function SearchPage({ searchParams }: { searchParams: SearchParams }) {
   const params = await searchParams;
   const query = parseSearchQuery(params);
-  const hotels = await loadHotels();
-  let availablePrices: Map<string, number> | null = null;
-  if (hasDatabase()) {
-    try {
-      availablePrices = await getAvailableHotelPrices(
-        query.checkin,
-        query.checkout,
-        query.rooms,
-        query.adults + query.children,
-      );
-    } catch (error) {
-      console.error("[search] availability lookup failed:", error);
-    }
-  }
+  // The catalog and the availability lookup do not depend on each other, so run them together:
+  // each is a separate round trip to the database.
+  const [hotels, availablePrices] = await Promise.all([
+    loadHotels({ maxAgeMs: CATALOG_CACHE_MS }),
+    hasDatabase()
+      ? getAvailableHotelPrices(
+          query.checkin,
+          query.checkout,
+          query.rooms,
+          query.adults + query.children,
+        ).catch((error: unknown) => {
+          console.error("[search] availability lookup failed:", error);
+          return null;
+        })
+      : Promise.resolve(null),
+  ]);
   const pricedHotels =
     availablePrices === null
       ? hotels

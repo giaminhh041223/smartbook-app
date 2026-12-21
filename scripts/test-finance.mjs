@@ -126,10 +126,13 @@ try {
   const pay = async (row) => notify(await payments.createPaymentSession({ bookingId: row.id, userId: guest, ip: "1.2.3.4" }));
   // a stay that has already ended, inside the cycle
   const pastStay = (bookingId) => q("update booking_items set check_in = $2::date - 2, check_out = $2::date where booking_id = $1 and item_type = 'ROOM'", [bookingId, range.to]);
-  const roomBooking = async (hotelId, roomTypeId, checkIn = day(40), checkOut = day(42)) => {
+  // `ended = false` keeps the stay in the future so it can still be cancelled. Moving it into the
+  // past first made the cancellation below fail on the last days of every payout cycle, when
+  // "cycle end - 2 days" is already today or earlier.
+  const roomBooking = async (hotelId, roomTypeId, checkIn = day(40), checkOut = day(42), ended = true) => {
     const row = (await booking.createHeldBooking({ userId: guest, hotelId, rooms: [{ roomTypeId, quantity: 1 }], rides: [], checkIn, checkOut, guests: 2, guest: guestDetails, idempotencyKey: null })).row;
     await pay(row);
-    await pastStay(row.id);
+    if (ended) await pastStay(row.id);
     return row;
   };
   const completedRide = async (over = {}) => {
@@ -166,7 +169,7 @@ try {
      values ('DOUBLE_BOOKED', 'DOUBLE_BOOKED', $1, $2, $3, 'RESOLVED', 22000, 'PROPERTY', now()) returning id`,
     [roomA.id, (await one("select id from booking_items where booking_id = $1", [roomA.id])).id, hotelX])).id;
   // never part of a payout: a cancelled booking, a walk-in at the desk, a booking nobody paid
-  const cancelled = await roomBooking(hotelX, roomX, day(45), day(47));
+  const cancelled = await roomBooking(hotelX, roomX, day(45), day(47), false);
   const cancelResult = await booking.cancelBookingItems({ bookingId: cancelled.id, user: { id: guest, role: "customer" }, reason: "x" });
   await q("update booking_items set check_in = $2::date - 2, check_out = $2::date where booking_id = $1", [cancelled.id, range.to]);
   const desk = load("src/lib/frontdesk/index.ts");

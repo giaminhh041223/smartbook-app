@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { useTransition } from "react";
 import type { SearchQuery, SortKey } from "@/lib/types";
 import { buildSearchHref } from "@/lib/search";
 
@@ -14,14 +15,22 @@ const OPTIONS: { value: SortKey; label: string }[] = [
 
 export function SortSelect({ query }: { query: SearchQuery }) {
   const router = useRouter();
+  const [pending, startTransition] = useTransition();
   return (
     <label className="flex min-w-0 items-center gap-2 text-sm">
-      <span className="font-semibold whitespace-nowrap text-muted">Sắp xếp:</span>
+      <span className="font-semibold whitespace-nowrap text-muted">
+        {pending ? "Đang sắp xếp…" : "Sắp xếp:"}
+      </span>
       <select
         value={query.sort}
         onChange={(event) =>
-          router.push(buildSearchHref(query, { sort: event.target.value as SortKey, page: 1 }))
+          startTransition(() => {
+            router.push(buildSearchHref(query, { sort: event.target.value as SortKey, page: 1 }), {
+              scroll: false,
+            });
+          })
         }
+        aria-busy={pending}
         className="min-w-0 flex-1 rounded-xl border border-line bg-white px-3 py-2 text-sm font-semibold outline-none focus:border-teal"
       >
         {OPTIONS.map((option) => (

@@ -1,7 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import type { Hotel, SearchQuery } from "@/lib/types";
-import { scoreLabel, shortVnd, typeLabel, vnd } from "@/lib/format";
+import { distanceFromCenter, scoreLabel, shortVnd, typeLabel, vnd } from "@/lib/format";
 import { FavoriteButton } from "./favorite-button";
 import { Icon } from "./icons";
 
@@ -74,7 +74,7 @@ export function HotelCard({ hotel, query, priority = false, variant = "grid" }: 
                 {hotel.destination.name}
               </span>
               <span className="text-line">·</span>
-              <span>cách trung tâm {hotel.distanceToCenterKm} km</span>
+              <span>{distanceFromCenter(hotel.distanceToCenterKm)}</span>
             </div>
 
             <Link href={href}>
@@ -174,7 +174,7 @@ export function HotelCard({ hotel, query, priority = false, variant = "grid" }: 
       <div className="p-4">
         <div className="flex items-center gap-1.5 text-xs font-semibold text-muted">
           <Icon name="mapPin" size={13} />
-          {hotel.destination.name} · {hotel.distanceToCenterKm} km
+          {hotel.destination.name} · {distanceFromCenter(hotel.distanceToCenterKm)}
         </div>
         <Link href={href}>
           <h3 className="mt-1 line-clamp-2 font-display text-lg font-extrabold leading-snug text-ink transition group-hover:text-teal-dark">

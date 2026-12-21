@@ -145,7 +145,13 @@ function jsonArray<T>(value: unknown): T[] {
 }
 
 function dateValue(value: string | Date) {
-  if (value instanceof Date) return value.toISOString().slice(0, 10);
+  // pg builds DATE columns at local midnight, so read the calendar day back with the local
+  // getters; toISOString() shifts it by the server's UTC offset (28/12 became 27/12 in UTC+7).
+  if (value instanceof Date) {
+    const month = String(value.getMonth() + 1).padStart(2, "0");
+    const day = String(value.getDate()).padStart(2, "0");
+    return `${value.getFullYear()}-${month}-${day}`;
+  }
   return String(value).slice(0, 10);
 }
 

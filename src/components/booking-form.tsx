@@ -57,6 +57,8 @@ export function BookingForm({ hotel, items, query, initialName = "", initialEmai
   const [arrivalTime, setArrivalTime] = useState("14:00 - 15:00");
   const [requests, setRequests] = useState("");
   const [error, setError] = useState("");
+  const [terms, setTerms] = useState(false);
+  const [termsError, setTermsError] = useState("");
   const [suggest, setSuggest] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const idempotencyKey = useRef<string | null>(null);
@@ -73,6 +75,12 @@ export function BookingForm({ hotel, items, query, initialName = "", initialEmai
     }
     if (wantRide && !ride) {
       setError("Vui lòng chọn loại xe và giờ đón, hoặc bỏ chọn thêm xe đưa đón.");
+      return;
+    }
+    if (!terms) {
+      setError("");
+      setTermsError("Vui lòng đồng ý với Điều khoản sử dụng và chính sách hủy để tiếp tục.");
+      document.querySelector<HTMLInputElement>('[data-testid="terms"]')?.focus();
       return;
     }
     setError("");
@@ -146,7 +154,7 @@ export function BookingForm({ hotel, items, query, initialName = "", initialEmai
 
   return (
     <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
-      <form onSubmit={submit} className="card p-5">
+      <form onSubmit={submit} noValidate className="card p-5">
         <h2 className="font-display text-xl font-extrabold">Thông tin khách</h2>
         <p className="mt-1 text-sm text-muted">
           Thông tin được dùng để xác nhận đặt phòng và chuyển cho chỗ nghỉ. Khi bạn tiếp tục, tất
@@ -246,7 +254,18 @@ export function BookingForm({ hotel, items, query, initialName = "", initialEmai
         </label>
 
         <label className="mt-4 flex items-start gap-2 text-sm text-muted">
-          <input type="checkbox" data-testid="terms" required className="mt-1 h-4 w-4 accent-teal" />
+          <input
+            type="checkbox"
+            data-testid="terms"
+            checked={terms}
+            onChange={(event) => {
+              setTerms(event.target.checked);
+              if (event.target.checked) setTermsError("");
+            }}
+            aria-invalid={termsError ? true : undefined}
+            aria-describedby={termsError ? "terms-error" : undefined}
+            className="mt-1 h-4 w-4 accent-teal"
+          />
           <span>
             Tôi đồng ý với{" "}
             <Link href="/legal/terms" className="font-semibold text-teal-dark hover:underline">
@@ -255,6 +274,11 @@ export function BookingForm({ hotel, items, query, initialName = "", initialEmai
             và chính sách hủy của chỗ nghỉ.
           </span>
         </label>
+        {termsError ? (
+          <p id="terms-error" role="alert" className="mt-1.5 text-sm font-semibold text-coral-dark">
+            {termsError}
+          </p>
+        ) : null}
 
         {error ? <p role="alert" className="mt-3 rounded-lg bg-coral/10 px-3 py-2 text-sm font-semibold text-coral-dark">{error}</p> : null}
         {suggest ? (

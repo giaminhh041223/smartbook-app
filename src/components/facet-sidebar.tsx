@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useState, useTransition } from "react";
 import type { Facets, SearchQuery } from "@/lib/types";
 import { buildSearchHref, toggleCsv } from "@/lib/search";
 import { vnd } from "@/lib/format";
@@ -14,6 +14,7 @@ type Props = {
 
 export function FacetSidebar({ facets, query }: Props) {
   const router = useRouter();
+  const [pending, startTransition] = useTransition();
   const [minPrice, setMinPrice] = useState(query.minPrice ? String(query.minPrice) : "");
   const [maxPrice, setMaxPrice] = useState(query.maxPrice ? String(query.maxPrice) : "");
   const [open, setOpen] = useState(false);
@@ -30,7 +31,9 @@ export function FacetSidebar({ facets, query }: Props) {
   ].filter(Boolean).length;
 
   function update(overrides: Partial<SearchQuery>) {
-    router.push(buildSearchHref(query, overrides));
+    startTransition(() => {
+      router.push(buildSearchHref(query, overrides), { scroll: false });
+    });
   }
 
   function toggleValue(key: "stars" | "types" | "amenities", value: string) {
@@ -66,24 +69,29 @@ export function FacetSidebar({ facets, query }: Props) {
 
       <div id="facet-panel" className={`card p-4 ${open ? "block" : "hidden"} lg:block`}>
         <div className="flex items-center justify-between">
-          <h2 className="font-display text-base font-extrabold">Bộ lọc</h2>
+          <h2 className="font-display text-base font-extrabold">
+            Bộ lọc
+            {pending ? (
+              <span className="ml-2 text-xs font-semibold text-muted" role="status">
+                Đang cập nhật…
+              </span>
+            ) : null}
+          </h2>
           <button
             type="button"
             onClick={() =>
-              router.push(
-                buildSearchHref(query, {
-                  destination: "",
-                  minPrice: 0,
-                  maxPrice: 0,
-                  stars: "",
-                  types: "",
-                  amenities: "",
-                  rating: 0,
-                  freeCancellation: false,
-                  breakfast: false,
-                  page: 1,
-                }),
-              )
+              update({
+                destination: "",
+                minPrice: 0,
+                maxPrice: 0,
+                stars: "",
+                types: "",
+                amenities: "",
+                rating: 0,
+                freeCancellation: false,
+                breakfast: false,
+                page: 1,
+              })
             }
             className="text-xs font-semibold text-teal-dark hover:underline"
           >

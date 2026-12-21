@@ -16,7 +16,15 @@ import { AlternativesPanel, dateLabel } from "@/components/alternatives-panel";
 import { nightlyAround } from "@/lib/alternatives";
 import { suggestDates } from "@/lib/alternatives-plan";
 import { cheapestRoom, stayParams } from "@/lib/room-selection";
-import { formatDate, scoreLabel, todayISO, typeLabel, vnd } from "@/lib/format";
+import {
+  distanceFromCenter,
+  formatDate,
+  imageCredit,
+  scoreLabel,
+  todayISO,
+  typeLabel,
+  vnd,
+} from "@/lib/format";
 
 type Params = Promise<{ slug: string }>;
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
@@ -142,7 +150,7 @@ export default async function HotelPage({
           </div>
           <h1 className="mt-2 font-display text-3xl font-extrabold sm:text-4xl">{hotel.name}</h1>
           <p className="mt-1 text-sm text-muted">
-            {hotel.address} · cách trung tâm {hotel.distanceToCenterKm} km
+            {hotel.address} · {distanceFromCenter(hotel.distanceToCenterKm, hotel.destination.name)}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
@@ -177,11 +185,8 @@ export default async function HotelPage({
       <HotelGallery images={hotel.images} hotelName={hotel.name} />
 
       <div className="mt-2 flex flex-wrap items-center gap-x-2 text-[11px] text-muted">
-        <span>
-          Ảnh minh họa: {hotel.images[0]?.author ?? "SmartBook"} ·{" "}
-          {hotel.images[0]?.license ?? "Original"}
-        </span>
-        {hotel.images[0]?.sourceUrl ? (
+        <span>{imageCredit(hotel.images[0])}</span>
+        {hotel.images[0]?.sourceUrl?.startsWith("http") ? (
           <a href={hotel.images[0].sourceUrl} target="_blank" rel="noreferrer" className="font-semibold text-teal-dark hover:underline">
             Nguồn ảnh
           </a>
@@ -359,11 +364,11 @@ export default async function HotelPage({
               </p>
               <p className="flex items-center gap-2">
                 <Icon name="creditCard" size={13} className="text-teal-dark" />
-                Nhiều lựa chọn không cần thẻ
+                Thanh toán trực tuyến một lần
               </p>
               <p className="flex items-center gap-2">
                 <Icon name="clock" size={13} className="text-teal-dark" />
-                Xác nhận tức thì · Demo không thu tiền
+                Giữ phòng 10 phút khi thanh toán
               </p>
             </div>
           </div>

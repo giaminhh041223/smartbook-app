@@ -34,8 +34,7 @@ export default async function GeniusPage() {
             Mọi chuyến đi đều đáng giá hơn với Genius
           </h1>
           <p className="mt-3 max-w-2xl text-sm leading-7 text-white/75">
-            Chương trình khách hàng thân thiết của SmartBook với các cấp ưu đãi được quản lý trong
-            cơ sở dữ liệu.
+            Nội dung minh họa: các cấp ưu đãi dưới đây chỉ để tham khảo và chưa được áp vào giá đặt phòng.
           </p>
           <Link href="/login" className="btn btn-primary mt-6">Đăng ký miễn phí</Link>
         </div>

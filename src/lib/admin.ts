@@ -35,7 +35,13 @@ type AdminBookingRow = {
 };
 
 function dateValue(value: string | Date) {
-  return value instanceof Date ? value.toISOString().slice(0, 10) : String(value).slice(0, 10);
+  // pg builds DATE columns at local midnight: read the day with local getters, not toISOString().
+  if (value instanceof Date) {
+    const month = String(value.getMonth() + 1).padStart(2, "0");
+    const day = String(value.getDate()).padStart(2, "0");
+    return `${value.getFullYear()}-${month}-${day}`;
+  }
+  return String(value).slice(0, 10);
 }
 
 function dateTimeValue(value: string | Date | null) {

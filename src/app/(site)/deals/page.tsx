@@ -39,8 +39,7 @@ export default async function DealsPage() {
             Ưu đãi chỗ nghỉ đang diễn ra
           </h1>
           <p className="mt-2 max-w-2xl text-sm text-white/75">
-            Các chiến dịch được quản lý trong cơ sở dữ liệu. Mã chiến dịch dùng để tham chiếu;
-            ưu đãi thanh toán trực tuyến sẽ được bổ sung cùng cổng thanh toán.
+            Nội dung minh họa: các chiến dịch dưới đây chỉ để tham khảo và chưa được áp vào giá đặt phòng.
           </p>
         </div>
       </section>

@@ -14,15 +14,15 @@ export default function PrivacyPage() {
       <article className="mx-auto mt-6 max-w-3xl">
         <p className="text-xs font-bold uppercase tracking-[0.16em] text-teal-dark">Pháp lý</p>
         <h1 className="mt-2 font-display text-3xl font-extrabold">Chính sách quyền riêng tư</h1>
-        <p className="mt-2 text-sm text-muted">Cập nhật lần cuối: 28/10/2026 · Bản demo học thuật</p>
+        <p className="mt-2 text-sm text-muted">Cập nhật lần cuối: 21/12/2026</p>
 
         <div className="mt-8 space-y-8 text-sm leading-7 text-muted">
           <section>
             <h2 className="font-display text-xl font-extrabold text-ink">1. Phạm vi áp dụng</h2>
             <p className="mt-2">
-              SmartBook là sản phẩm của đồ án môn Phân tích & Thiết kế Hệ thống Thông tin (IT3120).
-              Hệ thống dùng dữ liệu chỗ nghỉ tổng hợp và ảnh có giấy phép; không bán phòng, không xử
-              lý thanh toán thật và không lưu dữ liệu khách hàng thật ngoài phạm vi bài demo.
+              Chính sách này mô tả cách SmartBook xử lý dữ liệu khi bạn tìm kiếm, đặt phòng, đăng
+              chỗ nghỉ hoặc gửi đánh giá. Hệ thống hiện chạy ở môi trường thử nghiệm: thanh toán đi
+              qua cổng sandbox và không phát sinh giao dịch thật.
             </p>
           </section>
 
@@ -45,16 +45,16 @@ export default function PrivacyPage() {
           <section>
             <h2 className="font-display text-xl font-extrabold text-ink">3. Mục đích và cơ sở xử lý</h2>
             <p className="mt-2">
-              Dữ liệu đặt phòng được dùng để hiển thị xác nhận, phục vụ kiểm thử luồng đặt phòng và
-              thống kê vận hành trong phạm vi đồ án. Dữ liệu host được dùng để hiển thị và kiểm thử
-              quy trình duyệt chỗ nghỉ.
+              Dữ liệu đặt phòng được dùng để hiển thị xác nhận, xử lý thanh toán và hoàn tiền, gửi
+              thông báo về đặt phòng và thống kê vận hành. Dữ liệu chủ nghỉ được dùng để hiển thị và
+              duyệt chỗ nghỉ.
             </p>
           </section>
 
           <section>
             <h2 className="font-display text-xl font-extrabold text-ink">4. Lưu trữ và chia sẻ</h2>
             <p className="mt-2">
-              Booking và đánh giá được ghi vào cơ sở dữ liệu Supabase do nhóm đồ án quản lý. Dữ liệu
+              Đặt phòng và đánh giá được ghi vào cơ sở dữ liệu của SmartBook (Supabase). Dữ liệu
               không được bán hoặc chia sẻ cho bên thứ ba cho mục đích quảng cáo. Nhà cung cấp hạ tầng
               có thể xử lý dữ liệu kỹ thuật theo chính sách của họ. Bản đồ nhúng từ OpenStreetMap có thể
               nhận IP của trình duyệt khi bạn mở trang chỗ nghỉ hoặc trang tìm kiếm.
@@ -64,20 +64,20 @@ export default function PrivacyPage() {
           <section>
             <h2 className="font-display text-xl font-extrabold text-ink">5. Thời gian lưu trữ và quyền của bạn</h2>
             <p className="mt-2">
-              Dữ liệu demo được xóa khi nhóm làm sạch cơ sở dữ liệu hoặc khi đồ án kết thúc. Bạn có
-              thể yêu cầu truy cập, chỉnh sửa hoặc xóa dữ liệu bằng cách liên hệ nhóm qua trang{" "}
+              Chúng tôi giữ dữ liệu đặt phòng trong thời gian cần thiết để đối soát và giải quyết
+              khiếu nại. Bạn có thể yêu cầu truy cập, chỉnh sửa hoặc xóa dữ liệu qua trang{" "}
               <Link href="/help" className="font-semibold text-teal-dark hover:underline">Trợ giúp</Link>.
-              Dữ liệu trên trình duyệt có thể xóa bất kỳ lúc nào bằng nút đặt lại trong trang đăng nhập demo
-              hoặc bằng cách xóa dữ liệu trang trong trình duyệt.
+              Thông tin khách đã lưu xóa được ngay trong trang Tài khoản; dữ liệu lưu trên trình duyệt
+              có thể xóa bất kỳ lúc nào bằng cách xóa dữ liệu trang.
             </p>
           </section>
 
           <section>
             <h2 className="font-display text-xl font-extrabold text-ink">6. Bảo mật</h2>
             <p className="mt-2">
-              Bản demo hiện chưa có xác thực người dùng đầy đủ và không được dùng để lưu dữ liệu cá
-              nhân nhạy cảm. Khi triển khai thật, hệ thống cần bổ sung xác thực, phân quyền, mã hóa
-              và quy trình ứng phó sự cố trước khi tiếp nhận dữ liệu khách hàng.
+              Mật khẩu được băm bằng scrypt; phiên đăng nhập dùng cookie HttpOnly và chỉ lưu dạng
+              băm trên máy chủ; quyền truy cập được kiểm tra theo vai trò ở phía máy chủ. SmartBook
+              không lưu số thẻ hay dữ liệu thanh toán nhạy cảm.
             </p>
           </section>
 

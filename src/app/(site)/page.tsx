@@ -11,19 +11,19 @@ export const dynamic = "force-dynamic";
 
 const VALUE_PROPS: { title: string; body: string; icon: IconName }[] = [
   {
-    title: "Giá minh bạch",
-    body: "Hiển thị giá phòng, thuế và phí rõ ràng trước khi đặt.",
+    title: "Giá rõ ràng",
+    body: "Giá phòng, thuế và phí hiển thị đầy đủ trước khi bạn đặt.",
     icon: "creditCard",
   },
   {
-    title: "Hủy linh hoạt",
-    body: "Nhiều lựa chọn hủy miễn phí, thanh toán tại chỗ nghỉ.",
+    title: "Hủy theo chính sách rõ ràng",
+    body: "Hoàn 100% khi hủy trước 48 giờ và 50% trước 24 giờ, với hạng phòng cho phép hoàn tiền.",
     icon: "calendarCheck",
   },
   {
-    title: "Hỗ trợ 24/7",
-    body: "Trợ giúp trước, trong và sau chuyến đi của bạn.",
-    icon: "helpCircle",
+    title: "Đưa đón sân bay",
+    body: "Thêm xe đưa đón vào cùng đơn đặt phòng, giá cố định theo tuyến, thanh toán một lần.",
+    icon: "car",
   },
 ];
 
@@ -32,7 +32,6 @@ export default async function HomePage() {
   const initial = defaultSearchQuery();
   const featured = getFeaturedHotels(hotels, 8);
   const totalReviews = hotels.reduce((sum, hotel) => sum + (hotel.reviews.length || 8), 0);
-  const osmCount = hotels.filter((hotel) => hotel.source === "osm").length;
   const popularDestinations = destinations.slice(0, 6).map((destination) => {
     const list = hotels.filter((item) => item.destination.slug === destination.slug);
     return {
@@ -50,7 +49,7 @@ export default async function HomePage() {
         <div className="absolute inset-0 bg-gradient-to-r from-navy via-navy/85 to-navy/30" />
         <div className="container-page relative py-14 lg:py-20">
           <span className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1.5 text-xs font-semibold text-white/85 ring-1 ring-white/15">
-            SmartBook · Đồ án IT3120
+            Đặt phòng · Đưa đón sân bay
           </span>
           <h1 className="mt-4 max-w-3xl font-display text-4xl font-extrabold leading-[1.05] sm:text-5xl lg:text-6xl">
             Chỗ nghỉ tốt, giá hợp lý,
@@ -64,15 +63,14 @@ export default async function HomePage() {
             <SearchBar destinations={destinations} initial={initial} />
           </div>
           <div className="mt-6 flex flex-wrap gap-x-6 gap-y-2 text-sm text-white/75">
-            <span><strong className="text-white">{hotels.length}</strong> chỗ nghỉ demo</span>
+            <span><strong className="text-white">{hotels.length}</strong> chỗ nghỉ</span>
             <span><strong className="text-white">{destinations.length}</strong> điểm đến</span>
-            <span><strong className="text-white">{totalReviews}</strong> đánh giá demo</span>
-            <span><strong className="text-white">{osmCount}</strong> khách sạn từ OSM</span>
+            <span><strong className="text-white">{totalReviews}</strong> đánh giá</span>
           </div>
           <div className="mt-4 flex flex-wrap gap-4 text-xs font-semibold text-white/70">
-            <span className="inline-flex items-center gap-1.5"><Icon name="check" size={14} className="text-teal" /> Miễn phí hủy linh hoạt</span>
-            <span className="inline-flex items-center gap-1.5"><Icon name="shield" size={14} className="text-teal" /> Dữ liệu minh bạch</span>
-            <span className="inline-flex items-center gap-1.5"><Icon name="creditCard" size={14} className="text-teal" /> Không cần thẻ tín dụng</span>
+            <span className="inline-flex items-center gap-1.5"><Icon name="check" size={14} className="text-teal" /> Hoàn tiền khi hủy sớm</span>
+            <span className="inline-flex items-center gap-1.5"><Icon name="shield" size={14} className="text-teal" /> Giữ phòng trong lúc thanh toán</span>
+            <span className="inline-flex items-center gap-1.5"><Icon name="car" size={14} className="text-teal" /> Đưa đón sân bay cùng đặt phòng</span>
           </div>
         </div>
       </section>
@@ -152,20 +150,20 @@ export default async function HomePage() {
       <section className="container-page pb-14">
         <div className="grid gap-4 lg:grid-cols-2">
           <div className="relative overflow-hidden rounded-2xl bg-navy p-7 text-white">
-            <p className="text-xs font-bold uppercase tracking-[0.16em] text-gold">Ưu đãi theo mùa</p>
-            <h2 className="mt-2 font-display text-2xl font-extrabold">Giảm đến 25% cho kỳ nghỉ cuối năm</h2>
+            <p className="text-xs font-bold uppercase tracking-[0.16em] text-gold">Ưu đãi theo mùa · minh họa</p>
+            <h2 className="mt-2 font-display text-2xl font-extrabold">Các chiến dịch theo mùa</h2>
             <p className="mt-2 max-w-md text-sm text-white/75">
-              Tết Nguyên Đán, Giáng Sinh, Black Friday và nhiều chiến dịch khác — săn giá tốt trước khi hết phòng.
+              Tết Nguyên Đán, Giáng Sinh, Black Friday và nhiều chiến dịch khác. Nội dung minh họa, chưa áp vào giá đặt phòng.
             </p>
             <Link href="/deals" className="btn btn-primary mt-5">
               Xem ưu đãi
             </Link>
           </div>
           <div className="relative overflow-hidden rounded-2xl bg-sand p-7">
-            <p className="text-xs font-bold uppercase tracking-[0.16em] text-teal-dark">Genius</p>
-            <h2 className="mt-2 font-display text-2xl font-extrabold">Đăng ký miễn phí, giảm 10–20%</h2>
+            <p className="text-xs font-bold uppercase tracking-[0.16em] text-teal-dark">Genius · minh họa</p>
+            <h2 className="mt-2 font-display text-2xl font-extrabold">Chương trình khách hàng thân thiết</h2>
             <p className="mt-2 max-w-md text-sm text-muted">
-              Ba cấp Genius với ưu đãi chỗ nghỉ, xe thuê, bữa sáng và nâng hạng phòng.
+              Ba cấp Genius mô tả các ưu đãi dự kiến. Nội dung minh họa, chưa áp vào giá đặt phòng.
             </p>
             <Link href="/genius" className="btn btn-dark mt-5">
               Khám phá Genius
